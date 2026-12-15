@@ -37,32 +37,35 @@ tasks:
 
   brand:
     desc: Generate the brand assets in docs/user/assets/ from DESIGN.md
+    dir: scripts/brand
     deps: [brand:install]
     sources:
-      - DESIGN.md
-      - scripts/brand/generate.mjs
-      - scripts/brand/pnpm-lock.yaml
+      - ../../DESIGN.md
+      - generate.mjs
+      - pnpm-lock.yaml
     generates:
-      - docs/user/assets/logo*.svg
-      - docs/user/assets/favicon*
-      - docs/user/assets/apple-touch-icon.png
-      - docs/user/assets/social-*
+      - ../../docs/user/assets/logo*.svg
+      - ../../docs/user/assets/favicon*
+      - ../../docs/user/assets/apple-touch-icon.png
+      - ../../docs/user/assets/social-*
     cmds:
-      - pnpm --dir scripts/brand exec playwright install chromium
-      - pnpm --dir scripts/brand generate
+      - pnpm exec playwright install chromium
+      - pnpm generate
 
   design:lint:
     desc: Lint DESIGN.md against the DESIGN.md format
+    dir: scripts/brand
     deps: [brand:install]
     cmds:
-      - pnpm --dir scripts/brand exec design.md lint ../../DESIGN.md
+      - pnpm exec design.md lint ../../DESIGN.md
 
   brand:install:
     internal: true
+    dir: scripts/brand
     sources:
-      - scripts/brand/package.json
-      - scripts/brand/pnpm-lock.yaml
+      - package.json
+      - pnpm-lock.yaml
     generates:
-      - scripts/brand/node_modules/.modules.yaml
+      - node_modules/.modules.yaml
     cmds:
-      - pnpm --dir scripts/brand install --frozen-lockfile
+      - pnpm install --frozen-lockfile
