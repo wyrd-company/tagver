@@ -6,6 +6,18 @@
   "labels": [
     "dependencies"
   ],
+  "packageRules": [
+    {
+      "description": "Hold @google/design.md below 0.5.0 until its upstream release notes can be reviewed.",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@google/design.md"
+      ],
+      "allowedVersions": "<0.5.0"
+    }
+  ],
   "lockFileMaintenance": {
     "enabled": true
   }
