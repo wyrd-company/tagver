@@ -16,6 +16,16 @@
         "@google/design.md"
       ],
       "allowedVersions": "<0.5.0"
+    },
+    {
+      "description": "Hold gix below 0.91.0 because gix 0.91.0 requires Rust 1.95 and Tagver supports Rust 1.88.",
+      "matchDatasources": [
+        "crate"
+      ],
+      "matchPackageNames": [
+        "gix"
+      ],
+      "allowedVersions": "<0.91.0"
     }
   ],
   "lockFileMaintenance": {
