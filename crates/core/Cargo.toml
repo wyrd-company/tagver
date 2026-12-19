@@ -18,7 +18,7 @@ no-default-features = false
 
 [dependencies]
 # Core Git functionality
-gix = "0.90"
+gix = "0.91"
 
 # Version parsing and manipulation  
 semver = "1.0"
