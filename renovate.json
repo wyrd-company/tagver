@@ -29,6 +29,7 @@
     }
   ],
   "lockFileMaintenance": {
+    "description": "Pause bulk lockfile refreshes because regeneration reintroduces held transitive upgrades. Track resumption at https://github.com/wyrd-company/tagver/issues/90.",
     "enabled": false
   }
 }
