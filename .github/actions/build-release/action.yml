@@ -13,6 +13,14 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Fetch version history
+      shell: bash
+      run: |
+        # The chain's builds start from shallow checkouts, and Tagver reads Git tags.
+        if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+          git fetch --unshallow --tags origin
+        fi
+
     - name: Set up Rust
       uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
