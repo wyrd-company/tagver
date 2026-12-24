@@ -124,7 +124,9 @@ runs:
 
         # Unix archives contain an outer directory, and the Windows zip is flat.
         if [ "$PLATFORM" = "windows" ]; then
-          unzip -o "$TMP_DIR/$ASSET_NAME" -d "$TMP_DIR"
+          WINDOWS_ROOT="${SYSTEMROOT:-${SystemRoot:-C:\Windows}}"
+          TAR_EXE="$(cygpath -u "$WINDOWS_ROOT")/System32/tar.exe"
+          "$TAR_EXE" -xf "$(cygpath -w "$TMP_DIR/$ASSET_NAME")" -C "$(cygpath -w "$TMP_DIR")"
           cp "$TMP_DIR/tagver.exe" "$INSTALL_DIR/tagver.exe"
         else
           ARTIFACT_DIR="${ASSET_NAME%.tar.gz}"
