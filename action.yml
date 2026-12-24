@@ -100,7 +100,6 @@ runs:
         elif [ "$PLATFORM" = "windows" ] && [ "$ARCH" = "x86_64" ]; then
           ASSET_NAME="tagver-windows-x86_64.zip"
         else
-          # Fallback or error. For now, let's try to be specific based on release.yml
           echo "No pre-built binary found for $PLATFORM-$ARCH"
           exit 1
         fi
