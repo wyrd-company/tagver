@@ -1,0 +1,46 @@
+name: Smoke test Tagver release archive
+description: Exercise the staged Tagver executable on its native platform.
+inputs:
+  target:
+    description: Rust target triple
+    required: true
+  version:
+    description: Version of the Tagver release unit
+    required: true
+  files-directory:
+    description: Directory of verified release files
+    required: true
+  archive-directory:
+    description: Directory containing the extracted archive
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Run the staged executable
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ inputs.version }}
+        ARCHIVE: ${{ inputs.archive-directory }}
+      run: |
+        case "$TARGET" in
+          x86_64-unknown-linux-gnu) executable="$ARCHIVE/tagver-linux-x86_64/tagver" ;;
+          aarch64-unknown-linux-gnu) executable="$ARCHIVE/tagver-linux-arm64/tagver" ;;
+          aarch64-apple-darwin) executable="$ARCHIVE/tagver-macos-arm64/tagver" ;;
+          x86_64-pc-windows-msvc) executable="$(cygpath -u "$ARCHIVE")/tagver.exe" ;;
+          *) echo "::error::No Tagver archive for $TARGET."; exit 1 ;;
+        esac
+
+        output="$("$executable" --version)"
+        printf '%s\n' "$output"
+        headline="${output%%$'\n'*}"
+        headline="${headline%$'\r'}"
+        if [[ "$GITHUB_WORKFLOW" == 'Release rehearsal' ]]; then
+          # An untagged rehearsal reports a version calculated from Git history.
+          [[ "$headline" =~ ^tagver\ [0-9]+\.[0-9]+\.[0-9]+ ]]
+        else
+          test "$headline" = "tagver $VERSION"
+        fi
+
+        help="$("$executable" --help)"
+        [[ "$help" == *"Calculate version numbers"* ]]

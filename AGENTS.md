@@ -12,17 +12,14 @@ It also includes a GitHub action defined in `action.yml` that downloads release 
 - Humans use the devcontainer defined in `.devcontainer/` for consistency. Changes to the dev environment should be made there.
 - Dev: `cargo build --workspace`, `cargo test --workspace`, `cargo fmt --all`, and `cargo clippy --workspace --all-targets -- -D warnings`. IMPORTANT: No task is completed until all pass.
   - Prefer changes in `crates/core` for algorithmic or semantic-versioning logic; keep CLI-only changes in `crates/cli`.
-  - Keep artifact names in sync between `release.yml` and `action.yml`.
+  - Keep archive names and layouts in sync between `.github/actions/build-release/action.yml`, the release-chain interview and `action.yml`.
   - Use `cargo add` to add dependencies to ensure version consistency across the workspace.
   - `action.yml` (root) is a composite action that downloads the release archive, extracts the binary, runs it with `--format json`, and parses the JSON to set outputs. If you change artifact naming or JSON shape, update `action.yml` accordingly. The CLI integration test `crates/cli/tests/cli.rs::test_json_output` validates the JSON shape from `--format json`
 - CI: `.github/workflows/ci.yml`:
   - Runs on every PR and push to `main`.
   - Checks out code, sets up Rust, builds, formats, lints, and tests the entire workspace including the GitHub action.
-- Docs: `.github/workflows/publish-docs.yml` publishes `docs/user/` to wyrd.foo through the wyrd.foo reusable workflow (`@v2`). It runs after a successful `Release` run for a pushed tag, on a push of a `tagver-docs@*` tag, and by dispatch. A plain push to `main` does not publish. Public docs live only in `docs/user/` (`docs.yml` plus pages that name `product: tagver`); the rest of `docs/` is private. Intentional writes `version` and `docs-version` in `docs/user/docs.yml`.
-- Release: `.github/workflows/release.yml`:
-  - Triggers only after a `N.N.N` tag is pushed. A `tagver-docs@*` tag does not match.
-  - Builds multiple platform artifacts using `cross` for non-native targets, packages them to `dist/<artifact>` and uploads; keep the `matrix.include` entries in `release.yml` consistent with binary paths used when packaging.
-  - Verifies that the package versions in `crates/*/Cargo.toml` match the tag (builds and publishes use `--locked`, so a stale `Cargo.lock` fails), publishes to crates.io and updates a major `vX` tag after release. It never edits versions: Intentional owns them (see `CONTRIBUTING.md`).
+- Docs: `.github/workflows/publish-docs.yml` publishes `docs/user/` to wyrd.foo as a release hook for both release units and by manual dispatch. Public docs live only in `docs/user/` (`docs.yml` plus pages that name `product: tagver`). Intentional writes `version` and `docs-version` in `docs/user/docs.yml`.
+- Release: Intentional Release generates a version PR after CI passes on `main` with pending intents. Merging that PR starts tagging and publication after CI passes. Toha owns the generated release-chain files. Tagver's build, smoke test, formula and hooks are maintained here. Keep Cargo settings in `Cargo.toml` or the build environment so the crates.io publisher can use trusted publishing. See the release instructions in `CONTRIBUTING.md`.
 
 ## Conventions
 

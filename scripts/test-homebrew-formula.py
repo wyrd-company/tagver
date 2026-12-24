@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # relationships:
 #   references:
-#     - ../.github/workflows/release.yml
+#     - render-homebrew-formula.sh
 #     - ../.github/workflows/ci.yml
 """Check the generated Homebrew assertion against released and built CLIs."""
 
@@ -15,7 +15,6 @@ import shlex
 import subprocess
 import tarfile
 import tempfile
-import textwrap
 import urllib.request
 
 
@@ -59,19 +58,6 @@ def verify_archive(name, content, checksums):
     return digest
 
 
-def generator_script(workflow):
-    """Read the real literal run block, without a separate generator fixture."""
-    match = re.search(
-        r"^      - name: Generate formula\n(?:(?!      - ).*\n)*?"
-        r"        run: \|\n((?:          .*\n|\n)+)",
-        workflow,
-        re.MULTILINE,
-    )
-    if not match:
-        raise AssertionError("Cannot find the workflow's Generate formula run block")
-    return textwrap.dedent(match[1]).rstrip("\n") + "\n"
-
-
 def generated_test(formula):
     # Fail closed if the generator changes the smoke test syntax. The expected
     # text comes from the rendered formula, never a duplicated test string.
@@ -101,8 +87,8 @@ def main():
             name = f"tagver-{platform}.tar.gz"
             content = download(f"{release_url}/{name}")
             digest = verify_archive(name, content, checksums)
-            archive = work / "artifacts" / f"tagver-{platform}" / name
-            archive.parent.mkdir(parents=True)
+            archive = work / "artifacts" / name
+            archive.parent.mkdir(parents=True, exist_ok=True)
             archive.write_bytes(content)
             print(f"Verified {tag}/{name} sha256:{digest}", flush=True)
             if platform == "linux-x86_64":
@@ -114,17 +100,14 @@ def main():
                     released_binary.write_bytes(binary.read())
                     released_binary.chmod(0o755)
 
-        (work / "homebrew-tools" / "Formula").mkdir(parents=True)
-        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        formula_path = work / "Formula" / "tagver.rb"
         subprocess.run(
-            ["bash", "-euo", "pipefail", "-c", generator_script(workflow)],
-            cwd=work,
-            env={**os.environ, "TAG": tag, "VERSION": tag.removeprefix("v"),
-                 "REPOSITORY": REPOSITORY},
+            ["bash", str(ROOT / "scripts/render-homebrew-formula.sh"),
+             tag, tag, str(work / "artifacts"), str(formula_path)],
+            env={**os.environ, "GITHUB_REPOSITORY": REPOSITORY},
             check=True,
         )
-        formula = (work / "homebrew-tools/Formula/tagver.rb").read_text()
-        expected, arguments = generated_test(formula)
+        expected, arguments = generated_test(formula_path.read_text())
         for label, binary in ((f"release {tag}", released_binary), ("built CLI", built_binary)):
             output = subprocess.check_output([str(binary), *arguments], text=True)
             if expected not in output:

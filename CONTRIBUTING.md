@@ -37,17 +37,7 @@ python3 -m unittest discover -s scripts -p 'test_homebrew_formula.py'
 python3 scripts/test-homebrew-formula.py --binary target/debug/tagver
 ```
 
-This Linux x86_64 check selects the highest bare SemVer tag using Git's version
-sort from the repository checkout. CI uses `fetch-depth: 0` so the tags are
-available; local checkouts also need the release tags. It downloads that release's
-archives and `SHA256SUMS` directly from `github.com` without API calls and verifies
-each required archive entry. The manifest's self-entry is not verified. It executes
-the `Generate formula` step from
-`.github/workflows/release.yml` in a temporary directory. It checks the assertion
-from the generated formula against both the released executable and the built
-CLI. Python's standard library and the existing CI tools are sufficient; no tap
-checkout, Homebrew installation or publishing credentials are used. Public release
-downloads must be reachable. CI runs these checks after the build.
+This Linux x86_64 check selects the highest bare SemVer tag from the checkout and downloads its archives and `SHA256SUMS`. It verifies the archives and runs the same [formula renderer](scripts/render-homebrew-formula.sh) the release chain uses, then exercises the generated formula's assertion against the released and built CLIs. It needs full Git history and access to the public release downloads. CI also rehearses the release archives by installing and testing the formula with Homebrew.
 
 ### Example repositories
 
@@ -68,49 +58,23 @@ minver --working-directory linear-test
 
 ## Releasing
 
-[Intentional](https://wyrd.foo/docs/intentional/) is the only mechanism for
-versions and releases. Do not edit the version in `crates/*/Cargo.toml`
-(including the `tagver` dependency ranges in `crates/cli/Cargo.toml`), edit
-`CHANGELOG.md`, or create release tags by hand. The configuration lives in `.intentional/config.yml`.
-It has two release units:
+[Intentional](https://wyrd.foo/docs/intentional/) manages release versions, changelogs, dependency ranges and tags. The configuration lives in `.intentional/config.yml`.
 
-- `tagver` is the code. It is projected onto both crate manifests and onto
-  `version` in `docs/user/docs.yml`, and tagged with bare SemVer (no `v`
-  prefix, e.g. `1.2.3`).
-- `tagver-docs` is the public docs in `docs/user/`. It is projected onto
-  `docs-version` in `docs/user/docs.yml` and tagged `tagver-docs@1.2.3`.
-  It has its own changelog, `docs/user/CHANGELOG.md`, and no GitHub Release.
+- `tagver` versions the crate manifests and `version` in `docs/user/docs.yml`. Its bare SemVer tag, such as `1.2.3`, publishes the CLI archives, both crates, the Homebrew formula and the product docs.
+- `tagver-docs` versions the public docs independently through `docs-version` in `docs/user/docs.yml` and a tag such as `tagver-docs@1.2.3`. A docs-only release publishes the docs and a GitHub Release with their notes. The latest Tagver CLI release stays the default download.
 
-A docs-only change adds a `tagver-docs` intent
-(`intentional add --release-unit tagver-docs:patch --message "..."`).
-
-1. **Intent.** Every pull request with a user-facing change adds an intent:
+1. Add an intent to each PR with a user-facing change. Use `tagver-docs:patch` for docs-only changes.
 
    ```bash
    intentional add --release-unit tagver:patch \
      --message "Describe the user-visible outcome."
    ```
 
-   The bump states the change: `major` is breaking, `minor` is a new
-   capability, `patch` is a fix. Before 1.0, `major` releases `0.(x+1).0`, and
-   `minor` and `patch` release `0.x.(y+1)`. Commit the intent with the change.
-2. **Status.** `intentional status` shows pending intents and the next version;
-   `intentional check` validates configuration, intents, and tag history.
-3. **Plan.** `intentional plan > release-plan.json` saves the digest-bound plan.
-4. **Apply.** `intentional apply` writes the changelog, bumps both manifests and
-   the dependency ranges, and consumes the intents. Run `cargo update --workspace`
-   so `Cargo.lock` follows the new version, then commit it all as the only change
-   in the release pull request.
-5. **Tag.** After the release commit is on `main`,
-   `intentional tag --plan release-plan.json` creates the annotated tag. Push it.
+   Use `major` for a breaking change, `minor` for a capability and `patch` for a fix. Before 1.0, a major bump advances the minor version and the other bumps advance the patch version. Commit the intent with the change.
+2. After CI succeeds on `main`, the Version workflow opens or updates a release PR. It applies the pending intents and updates `Cargo.lock`.
+3. Merge the release PR when the version is ready. After CI succeeds, the chain tags that commit, builds and smoke tests the release, then publishes it. The Action's floating major tag starts at 1.0. The docs workflow can also be dispatched for an existing tag or commit.
 
-Pushing the tag runs the `Release` workflow. It verifies that the package versions
-match the tag, builds and checksums binaries for all targets with `--locked` (so a
-stale `Cargo.lock` fails the release), creates the GitHub Release, publishes to
-crates.io, and updates the Homebrew tap. When that run succeeds, the
-`Publish docs` workflow publishes `docs/user/` to wyrd.foo. Pushing a
-`tagver-docs@*` tag publishes the docs on their own, and the workflow can also
-be dispatched with a tag or commit. A plain push to `main` does not publish.
+The [release-chain template](https://intentional.foo/docs/release/adopt/) owns the generated files recorded in `.toha.json`. Apply a template update through Toha. Keep the local archive, smoke, formula and publication hooks in their repository files.
 
 ## Public docs
 

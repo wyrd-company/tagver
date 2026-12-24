@@ -1,7 +1,0 @@
-[resolver]
-# Prefer dependencies compatible with the workspace's declared rust-version.
-incompatible-rust-versions = "fallback"
-
-[target.x86_64-pc-windows-msvc]
-# The Windows release must start without the Visual C++ Redistributable.
-rustflags = ["-C", "target-feature=+crt-static"]
