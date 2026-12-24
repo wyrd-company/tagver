@@ -9,6 +9,21 @@
   ],
   "packageRules": [
     {
+      "description": "Update release Cargo through the Intentional Release template so toolchain installs and Cargo commands stay in sync.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "rust"
+      ],
+      "matchFileNames": [
+        ".github/workflows/build.yml",
+        ".github/workflows/publish-crates-io.yml",
+        ".github/workflows/smoke.yml"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Hold @google/design.md below 0.5.0 until its upstream release notes can be reviewed.",
       "matchDatasources": [
         "npm"
