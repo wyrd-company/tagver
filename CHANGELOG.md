@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8
+
+### Fixes
+
+- Add the tagver logo, favicon and social images to the README and the wyrd.foo product pages.
+- Run the Windows release without installing the Visual C++ Redistributable.
+- Adopt Intentional as the release and versioning process, with crate versions projected from release tags.
+- Fix the Tagver GitHub Action installation on Windows.
+
 ## 0.1.7
 
 ### Fixes
