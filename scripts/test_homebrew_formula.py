@@ -5,9 +5,8 @@
 import hashlib
 import importlib.util
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
+from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location(
@@ -18,28 +17,20 @@ spec.loader.exec_module(regression)
 
 
 class ReleaseTagTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.repository = Path(self.temporary.name)
-        self.git("init", "--quiet")
-        self.git("-c", "user.name=Example", "-c", "user.email=developer@example.com",
-                 "commit", "--quiet", "--allow-empty", "-m", "Initial")
+    @patch("urllib.request.urlopen")
+    def test_resolves_latest_published_release(self, urlopen):
+        response = urlopen.return_value.__enter__.return_value
+        response.geturl.return_value = "https://github.com/wyrd-company/tagver/releases/tag/0.1.7"
+        self.assertEqual(regression.current_release(), "0.1.7")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://github.com/wyrd-company/tagver/releases/latest")
 
-    def git(self, *arguments):
-        subprocess.run(["git", *arguments], cwd=self.repository, check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-
-    def test_highest_bare_semver_uses_version_sort(self):
-        for tag in ("0.9.0", "0.10.0", "v99.0.0", "99", "99.0.0-rc.1",
-                    "99.0.0+metadata", "099.0.0"):
-            self.git("tag", tag)
-        self.assertEqual(regression.current_release(self.repository), "0.10.0")
-
-    def test_missing_release_tags_fails(self):
-        self.git("tag", "v1.0.0")
-        with self.assertRaisesRegex(AssertionError, "No bare SemVer release tag"):
-            regression.current_release(self.repository)
+    @patch("urllib.request.urlopen")
+    def test_docs_only_release_is_not_a_binary_release(self, urlopen):
+        response = urlopen.return_value.__enter__.return_value
+        response.geturl.return_value = "https://github.com/wyrd-company/tagver/releases/tag/tagver-docs%400.1.1"
+        with self.assertRaisesRegex(AssertionError, "latest release to be a Tagver version"):
+            regression.current_release()
 
 
 class PublishedChecksumTests(unittest.TestCase):

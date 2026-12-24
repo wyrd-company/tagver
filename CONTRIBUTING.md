@@ -37,7 +37,7 @@ python3 -m unittest discover -s scripts -p 'test_homebrew_formula.py'
 python3 scripts/test-homebrew-formula.py --binary target/debug/tagver
 ```
 
-This Linux x86_64 check selects the highest bare SemVer tag from the checkout and downloads its archives and `SHA256SUMS`. It verifies the archives and runs the same [formula renderer](scripts/render-homebrew-formula.sh) the release chain uses, then exercises the generated formula's assertion against the released and built CLIs. It needs full Git history and access to the public release downloads. CI also rehearses the release archives by installing and testing the formula with Homebrew.
+This Linux x86_64 check selects GitHub's latest published Tagver release and downloads its archives and `SHA256SUMS`. It verifies the archives and runs the same [formula renderer](scripts/render-homebrew-formula.sh) the release chain uses, then exercises the generated formula's assertion against the released and built CLIs. CI also rehearses the release archives by installing and testing the formula with Homebrew.
 
 ### Example repositories
 
