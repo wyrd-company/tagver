@@ -26,6 +26,12 @@ runs:
       with:
         targets: ${{ inputs.target }}
 
+    - name: Install cross for Linux ARM64
+      if: inputs.target == 'aarch64-unknown-linux-gnu'
+      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+      with:
+        tool: cross@0.2.5
+
     - name: Verify the release tag
       if: inputs.rehearsal != 'true'
       shell: bash
@@ -44,14 +50,13 @@ runs:
           exit 1
         fi
 
-    - name: Cache Cargo registry and build artifacts
+    - name: Cache Cargo downloads
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
-          target
-        key: ${{ runner.os }}-tagver-release-${{ inputs.target }}-${{ hashFiles('Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-tagver-release-cargo-${{ hashFiles('Cargo.lock') }}
 
     - name: Build the release binary
       shell: bash
@@ -59,7 +64,13 @@ runs:
         TARGET: ${{ inputs.target }}
         # Build the Windows CLI without a Visual C++ Redistributable dependency.
         CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
-      run: cargo build --workspace --release --locked --target "$TARGET"
+      run: |
+        if [[ "$TARGET" == 'aarch64-unknown-linux-gnu' ]]; then
+          # Preserve the published ARM64 archive's older glibc baseline.
+          cross build --workspace --release --locked --target "$TARGET"
+        else
+          cargo build --workspace --release --locked --target "$TARGET"
+        fi
 
     - name: Test the release workspace on Linux x86-64
       if: inputs.target == 'x86_64-unknown-linux-gnu'

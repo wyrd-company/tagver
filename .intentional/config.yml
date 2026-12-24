@@ -43,7 +43,7 @@ release-units:
         role: primary
         template: '{version}'
   # The public docs release on their own, so the docs footer can say which
-  # docs describe which tagver version. Docs units are tag-only.
+  # docs describe which tagver version.
   tagver-docs:
     path: docs/user
     depends-on:

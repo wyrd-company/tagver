@@ -157,7 +157,7 @@ jobs:
       WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
 
   hook-docs-only:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release, publish-crates-io, publish-homebrew]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).hooks['docs-only'].release_unit == 'tagver-docs'

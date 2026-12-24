@@ -58,7 +58,7 @@ jobs:
           - name: "x86_64-unknown-linux-gnu"
             runner: "ubuntu-latest"
           - name: "aarch64-unknown-linux-gnu"
-            runner: "ubuntu-24.04-arm"
+            runner: "ubuntu-latest"
           - name: "aarch64-apple-darwin"
             runner: "macos-latest"
           - name: "x86_64-pc-windows-msvc"
