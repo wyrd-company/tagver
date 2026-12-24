@@ -15,6 +15,7 @@ import shlex
 import subprocess
 import tarfile
 import tempfile
+import urllib.parse
 import urllib.request
 
 
@@ -28,18 +29,21 @@ def download(url):
         return response.read()
 
 
-def current_release(repository=ROOT):
-    # CI's fetch-depth: 0 checkout supplies tags; floating, prefixed and
-    # prerelease tags do not match the release workflow's bare N.N.N tags.
-    tags = subprocess.check_output(
-        ["git", "tag", "--list", "--sort=-version:refname"],
-        cwd=repository,
-        text=True,
-    ).splitlines()
-    for tag in tags:
-        if re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag):
-            return tag
-    raise AssertionError("No bare SemVer release tag found; use a fetch-depth: 0 checkout")
+def current_release():
+    # The release chain creates tags before publishing their downloads.
+    request = urllib.request.Request(
+        f"https://github.com/{REPOSITORY}/releases/latest",
+        headers={"User-Agent": "tagver-formula-test"},
+    )
+    with urllib.request.urlopen(request) as response:
+        location = urllib.parse.urlsplit(response.geturl())
+    prefix = f"/{REPOSITORY}/releases/tag/"
+    tag = location.path.removeprefix(prefix)
+    if location.netloc != "github.com" or not re.fullmatch(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag
+    ):
+        raise AssertionError("Expected GitHub's latest release to be a Tagver version")
+    return tag
 
 
 def verify_archive(name, content, checksums):
