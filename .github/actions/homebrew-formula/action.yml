@@ -1,0 +1,25 @@
+name: Write Tagver Homebrew formula
+description: Render the formula from the verified release archives.
+inputs:
+  release:
+    description: GitHub Release tag
+    required: true
+  version:
+    description: Tagver version to install
+    required: true
+  files-directory:
+    description: Directory of verified release files
+    required: true
+  output:
+    description: Destination formula path
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        VERSION: ${{ inputs.version }}
+        FILES: ${{ inputs.files-directory }}
+        OUTPUT: ${{ inputs.output }}
+      run: bash scripts/render-homebrew-formula.sh "$RELEASE" "$VERSION" "$FILES" "$OUTPUT"

@@ -1,7 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>wyrd-company/.github:renovate-config"
+    "github>wyrd-company/.github:renovate-config",
+    "local>wyrd-company/tagver//.github/intentional/renovate"
   ],
   "labels": [
     "dependencies"

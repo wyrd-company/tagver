@@ -1,0 +1,69 @@
+{
+  "targets": {
+    "github-release": {
+      "kind": "github-release",
+      "release_unit": "tagver",
+      "follows": [],
+      "consumer_path": {}
+    },
+    "crates-io": {
+      "kind": "crates-io",
+      "release_unit": "tagver",
+      "follows": [],
+      "consumer_path": {
+        "packages": [
+          "tagver",
+          "tagver-cli"
+        ],
+        "registry": "https://index.crates.io"
+      }
+    },
+    "homebrew": {
+      "kind": "homebrew",
+      "release_unit": "tagver",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {
+        "path": "Formula/tagver.rb",
+        "repository": "wyrd-company/homebrew-tools"
+      }
+    }
+  },
+  "hooks": {
+    "tagver-docs": {
+      "release_unit": "tagver",
+      "follows": [
+        "github-release",
+        "crates-io",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    },
+    "docs-only": {
+      "release_unit": "tagver-docs",
+      "follows": [],
+      "tag_input": "ref"
+    },
+    "action-major-tag": {
+      "release_unit": "tagver",
+      "follows": [
+        "github-release"
+      ],
+      "tag_input": "ref"
+    }
+  },
+  "environments": [],
+  "workflows": {
+    "built": "build.yml",
+    "smoked:github-release": "smoke.yml",
+    "smoked:crates-io": "smoke.yml",
+    "smoked:homebrew": "smoke.yml",
+    "published:github-release": "publish-github-release.yml",
+    "published:crates-io": "publish-crates-io.yml",
+    "published:homebrew": "publish-homebrew.yml",
+    "ran:tagver-docs": "publish-docs.yml",
+    "ran:docs-only": "publish-docs.yml",
+    "ran:action-major-tag": "publish-action-major-tag.yml"
+  }
+}

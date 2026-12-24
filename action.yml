@@ -85,7 +85,7 @@ runs:
           *) echo "Unsupported Architecture: $ARCH"; exit 1 ;;
         esac
 
-        # Map to artifact names from release.yml
+        # Map to archive names from .github/actions/build-release/action.yml
         # tagver-linux-x86_64.tar.gz
         # tagver-linux-arm64.tar.gz
         # tagver-macos-arm64.tar.gz
@@ -119,16 +119,13 @@ runs:
         INSTALL_DIR="$HOME/.tagver/bin"
         mkdir -p "$INSTALL_DIR"
         
-        # Download and extract (archives contain an outer directory)
-        ARTIFACT_DIR=""
-
+        # Unix archives contain an outer directory, and the Windows zip is flat.
         if [ "$PLATFORM" = "windows" ]; then
           # Use wget instead of curl as it follows GitHub redirects
           wget -q -O tagver.zip "$DOWNLOAD_URL"
-          ARTIFACT_DIR="${ASSET_NAME%.zip}"
           TMP_DIR="$(mktemp -d)"
           unzip -o tagver.zip -d "$TMP_DIR"
-          cp "$TMP_DIR/$ARTIFACT_DIR/tagver.exe" "$INSTALL_DIR/tagver.exe"
+          cp "$TMP_DIR/tagver.exe" "$INSTALL_DIR/tagver.exe"
           rm -rf "$TMP_DIR" tagver.zip
         else
           # Use wget instead of curl as it follows GitHub redirects
@@ -141,7 +138,11 @@ runs:
         fi
         
         # Add to PATH
-        echo "$INSTALL_DIR" >> $GITHUB_PATH
+        if [ "$PLATFORM" = "windows" ]; then
+          cygpath -w "$INSTALL_DIR" >> "$GITHUB_PATH"
+        else
+          echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+        fi
         if [ "$PLATFORM" = "windows" ]; then
           chmod +x "$INSTALL_DIR/tagver.exe" 2>/dev/null || true
         else
