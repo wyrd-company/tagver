@@ -68,6 +68,35 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_homebrew_formula.py'
           python3 scripts/test-homebrew-formula.py --binary target/debug/tagver
 
+  windows-imports:
+    name: Windows release imports
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: llvm-tools
+
+      - name: Build (release)
+        run: cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Check Windows runtime imports
+        run: python scripts/check-windows-imports.py target/x86_64-pc-windows-msvc/release/tagver.exe
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tagver-windows-x86_64
+          path: target/x86_64-pc-windows-msvc/release/tagver.exe
+          if-no-files-found: error
+          retention-days: 7
+
   test-action:
     runs-on: ubuntu-latest
     needs: ci
