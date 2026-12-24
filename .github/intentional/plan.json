@@ -42,7 +42,11 @@
     },
     "docs-only": {
       "release_unit": "tagver-docs",
-      "follows": [],
+      "follows": [
+        "github-release",
+        "crates-io",
+        "homebrew"
+      ],
       "tag_input": "ref"
     },
     "action-major-tag": {
