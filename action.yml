@@ -118,23 +118,18 @@ runs:
         # Create a temp directory for the binary
         INSTALL_DIR="$HOME/.tagver/bin"
         mkdir -p "$INSTALL_DIR"
-        
+        TMP_DIR="$(mktemp -d)"
+        trap 'rm -rf -- "$TMP_DIR"' EXIT
+        curl -fsSL "$DOWNLOAD_URL" -o "$TMP_DIR/$ASSET_NAME"
+
         # Unix archives contain an outer directory, and the Windows zip is flat.
         if [ "$PLATFORM" = "windows" ]; then
-          # Use wget instead of curl as it follows GitHub redirects
-          wget -q -O tagver.zip "$DOWNLOAD_URL"
-          TMP_DIR="$(mktemp -d)"
-          unzip -o tagver.zip -d "$TMP_DIR"
+          unzip -o "$TMP_DIR/$ASSET_NAME" -d "$TMP_DIR"
           cp "$TMP_DIR/tagver.exe" "$INSTALL_DIR/tagver.exe"
-          rm -rf "$TMP_DIR" tagver.zip
         else
-          # Use wget instead of curl as it follows GitHub redirects
-          wget -q -O tagver.tar.gz "$DOWNLOAD_URL"
           ARTIFACT_DIR="${ASSET_NAME%.tar.gz}"
-          TMP_DIR="$(mktemp -d)"
-          tar -xzf tagver.tar.gz -C "$TMP_DIR"
+          tar -xzf "$TMP_DIR/$ASSET_NAME" -C "$TMP_DIR"
           cp "$TMP_DIR/$ARTIFACT_DIR/tagver" "$INSTALL_DIR/tagver"
-          rm -rf "$TMP_DIR" tagver.tar.gz
         fi
         
         # Add to PATH
