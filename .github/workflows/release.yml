@@ -109,6 +109,13 @@ jobs:
         if: runner.os == 'Linux' && matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo test --workspace --locked --target ${{ matrix.target }}
 
+      - name: Check Windows runtime imports
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          rustup component add llvm-tools
+          python scripts/check-windows-imports.py "${{ matrix.bin_path }}"
+
       - name: Package (unix)
         if: runner.os != 'Windows'
         shell: bash
