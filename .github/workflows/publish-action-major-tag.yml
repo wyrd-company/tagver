@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: refs/tags/${{ inputs.ref }}
       - name: Update the floating major tag
         # Pre-1.0 users pin a specific release.
         if: ${{ !startsWith(inputs.ref, '0.') }}
