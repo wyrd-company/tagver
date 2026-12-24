@@ -12,8 +12,6 @@ permissions: {}
 
 jobs:
   publish:
-    # Pre-1.0 users pin a specific release.
-    if: ${{ !startsWith(inputs.ref, '0.') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,6 +20,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - name: Update the floating major tag
+        # Pre-1.0 users pin a specific release.
+        if: ${{ !startsWith(inputs.ref, '0.') }}
         shell: bash
         env:
           RELEASE: ${{ inputs.ref }}
