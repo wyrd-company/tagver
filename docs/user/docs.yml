@@ -23,7 +23,7 @@ products:
     docs-version: 0.1.0
     tagline: SemVer from your Git tags. Zero dependencies.
     blurb: >-
-      A fast Rust CLI and library that calculates version numbers from Git tags and commit height. MinVer-inspired, built on gitoxide, a single static binary with JSON output and a GitHub Action.
+      A fast Rust CLI and library that calculates version numbers from Git tags and commit height. MinVer-inspired, built on gitoxide, a single native binary with JSON output and a GitHub Action.
     status: stable
     category: Release & Versioning
     order: 4
@@ -40,7 +40,7 @@ products:
           Sets tag prefix, auto-increment, pre-release identifiers, minimum major.minor and build metadata with flags or TAGVER_ environment variables.
       - Prints the version as text, or as JSON for CI scripts.
       - >-
-          Ships as one binary with no runtime dependencies, from Homebrew, Cargo or a GitHub release archive.
+          Ships as a single native binary from Homebrew, Cargo, or a GitHub release archive (no git CLI required).
       - >-
           Runs as a GitHub Action that exposes the version and its parts as step outputs.
     media:
@@ -57,7 +57,7 @@ products:
             command: brew install wyrd-company/tools/tagver
           - method: cargo
             os: [macos, linux, windows]
-            command: cargo install tagver-cli
+            command: cargo install tagver-cli --locked
           - method: archive
             os: [linux]
             label: Linux x86_64

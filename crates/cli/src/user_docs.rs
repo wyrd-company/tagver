@@ -652,7 +652,7 @@ fn generate_github_action_reference() -> String {
     writeln!(out).unwrap();
     writeln!(
         out,
-        "Runners must provide {}. Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag and does not print a shallow-repository warning before JSON output.\n",
+        "Runners must provide {}. Prebuilt Linux binaries dynamically link glibc 2.34 or later (Ubuntu 22.04+ / Debian 12+; not Alpine/musl or Ubuntu 20.04). Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag and does not print a shallow-repository warning before JSON output.\n",
         meta.required_tools.join(", ")
     )
     .unwrap();
@@ -1096,6 +1096,7 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>, traits: &mut Vec<
 
 fn parse_doc_sections(lines: &[String]) -> (String, Vec<(String, String)>) {
     let mut summary_lines: Vec<String> = Vec::new();
+    let mut detail_lines: Vec<String> = Vec::new();
     let mut sections: Vec<(String, Vec<String>)> = Vec::new();
     let mut current_section: Option<(String, Vec<String>)> = None;
     let mut in_fence = false;
@@ -1124,9 +1125,12 @@ fn parse_doc_sections(lines: &[String]) -> (String, Vec<(String, String)>) {
                 }
             } else if trimmed.starts_with("```") {
                 saw_summary_break = true;
+                detail_lines.push(raw.clone());
             } else {
                 summary_lines.push(trimmed.to_owned());
             }
+        } else {
+            detail_lines.push(raw.clone());
         }
     }
     if let Some(sec) = current_section {
@@ -1134,19 +1138,24 @@ fn parse_doc_sections(lines: &[String]) -> (String, Vec<(String, String)>) {
     }
 
     let summary = clean_rustdoc(&summary_lines.join(" "));
-    let formatted_sections = sections
-        .into_iter()
-        .filter_map(|(heading, body_lines)| {
-            let rendered = format_doc_section_body(&body_lines);
-            if rendered.is_empty() {
-                None
-            } else {
-                Some((heading, rendered))
-            }
-        })
-        .collect();
+    let mut formatted_sections = Vec::new();
+    let rendered_details = format_doc_section_body(&detail_lines);
+    if !rendered_details.is_empty() {
+        formatted_sections.push(("Details".to_owned(), rendered_details));
+    }
+    for (heading, body_lines) in sections {
+        let rendered = format_doc_section_body(&body_lines);
+        if !rendered.is_empty() {
+            formatted_sections.push((heading, rendered));
+        }
+    }
 
     (summary, formatted_sections)
+}
+
+fn is_ordered_list_item(trimmed: &str) -> bool {
+    let digits = trimmed.bytes().take_while(|b| b.is_ascii_digit()).count();
+    digits > 0 && trimmed[digits..].starts_with(". ")
 }
 
 fn format_doc_section_body(lines: &[String]) -> String {
@@ -1170,6 +1179,7 @@ fn format_doc_section_body(lines: &[String]) -> String {
 
     for raw in lines {
         let trimmed = raw.trim();
+        let leading_spaces = raw.bytes().take_while(|b| *b == b' ').count();
         if let Some(ref mut code) = fence_buf {
             if trimmed.starts_with("```") {
                 code.push("```".to_owned());
@@ -1197,7 +1207,14 @@ fn format_doc_section_body(lines: &[String]) -> String {
         }
         if let Some(item) = trimmed.strip_prefix("- ") {
             flush_para(&mut para, &mut blocks);
-            list_items.push(format!("- {}", clean_rustdoc(item)));
+            let indent = if leading_spaces >= 2 { "   " } else { "" };
+            list_items.push(format!("{indent}- {}", clean_rustdoc(item)));
+        } else if is_ordered_list_item(trimmed) {
+            flush_para(&mut para, &mut blocks);
+            let dot = trimmed.find(". ").unwrap();
+            let num = &trimmed[..dot];
+            let body = &trimmed[dot + 2..];
+            list_items.push(format!("{num}. {}", clean_rustdoc(body)));
         } else {
             flush_list(&mut list_items, &mut blocks);
             para.push(trimmed.to_owned());
@@ -1814,9 +1831,15 @@ fn extract_markdown_links(markdown: &str) -> ExtractedLinks {
         }
         if let Some(rest) = trimmed.strip_prefix('[') {
             if let Some((label, after)) = rest.split_once("]:") {
-                let target = after.split_whitespace().next().unwrap_or("");
+                let target = after
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_start_matches('<')
+                    .trim_end_matches('>');
                 if !target.is_empty() {
                     ref_defs.insert(label.to_ascii_lowercase(), target.to_owned());
+                    result.all_targets.push(target.to_owned());
                 }
             }
         }
@@ -1833,141 +1856,190 @@ fn scan_links_in_text(
     rendered_only: bool,
     out: &mut ExtractedLinks,
 ) {
+    // Group consecutive non-blank, non-fence, non-definition lines into paragraphs
+    // so links wrapped across multiple lines are scanned cleanly.
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
     let mut in_fence = false;
     for line in text.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            if !current.is_empty() {
+                paragraphs.push(current.join(" "));
+                current.clear();
+            }
             in_fence = !in_fence;
             continue;
         }
         if in_fence {
             continue;
         }
-        if trimmed.starts_with('[') && trimmed.contains("]:") {
+        if trimmed.is_empty() || (trimmed.starts_with('[') && trimmed.contains("]:")) {
+            if !current.is_empty() {
+                paragraphs.push(current.join(" "));
+                current.clear();
+            }
             continue;
         }
-        let cleaned = strip_inline_code(line);
-        let bytes = cleaned.as_bytes();
-        let mut i = 0usize;
-        while i < bytes.len() {
-            let is_image = bytes[i] == b'!' && bytes.get(i + 1) == Some(&b'[');
-            if bytes[i] == b'[' || is_image {
-                let bracket_start = if is_image { i + 1 } else { i };
-                if let Some(close_bracket) = find_matching_bracket(&cleaned, bracket_start) {
-                    let after_bracket = close_bracket + 1;
-                    if bytes.get(after_bracket) == Some(&b'(') {
-                        if let Some(close_paren) = find_closing_paren(&cleaned, after_bracket) {
-                            let raw_target = cleaned[after_bracket + 1..close_paren].trim();
-                            let target = raw_target
-                                .trim_start_matches('<')
-                                .split_whitespace()
-                                .next()
-                                .unwrap_or("")
-                                .trim_end_matches('>');
-                            if target.is_empty() {
-                                if !rendered_only {
-                                    out.malformed_links
-                                        .push(cleaned[i..=close_paren].to_owned());
-                                }
-                            } else if rendered_only {
+        current.push(trimmed);
+    }
+    if !current.is_empty() {
+        paragraphs.push(current.join(" "));
+    }
+
+    for para in &paragraphs {
+        let cleaned = strip_inline_code(para);
+        scan_inline_segment(&cleaned, ref_defs, rendered_only, out);
+    }
+}
+
+fn scan_inline_segment(
+    cleaned: &str,
+    ref_defs: &BTreeMap<String, String>,
+    rendered_only: bool,
+    out: &mut ExtractedLinks,
+) {
+    let bytes = cleaned.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let is_image = bytes[i] == b'!' && bytes.get(i + 1) == Some(&b'[');
+        if bytes[i] == b'[' || is_image {
+            let bracket_start = if is_image { i + 1 } else { i };
+            if let Some(close_bracket) = find_matching_bracket(cleaned, bracket_start) {
+                let inner_label = &cleaned[bracket_start + 1..close_bracket];
+                let after_bracket = close_bracket + 1;
+                if bytes.get(after_bracket) == Some(&b'(') {
+                    if let Some(close_paren) = find_closing_paren(cleaned, after_bracket) {
+                        let raw_target = cleaned[after_bracket + 1..close_paren].trim();
+                        let target = raw_target
+                            .trim_start_matches('<')
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or("")
+                            .trim_end_matches('>');
+                        if target.is_empty() {
+                            if !rendered_only {
+                                out.malformed_links
+                                    .push(cleaned[i..=close_paren].to_owned());
+                            }
+                        } else if rendered_only {
+                            if is_image {
+                                out.rendered_images.push(target.to_owned());
+                            } else {
+                                out.rendered_links.push(target.to_owned());
+                            }
+                        } else {
+                            out.all_targets.push(target.to_owned());
+                        }
+                        if !is_image && inner_label.contains('[') {
+                            scan_inline_segment(inner_label, ref_defs, rendered_only, out);
+                        }
+                        i = close_paren + 1;
+                        continue;
+                    } else if !rendered_only {
+                        out.malformed_links.push(cleaned[i..].to_owned());
+                    }
+                } else if bytes.get(after_bracket) == Some(&b'[') {
+                    if let Some(close_ref) = find_matching_bracket(cleaned, after_bracket) {
+                        let label = cleaned[after_bracket + 1..close_ref].trim();
+                        let lookup = if label.is_empty() {
+                            inner_label.trim()
+                        } else {
+                            label
+                        };
+                        if let Some(target) = ref_defs.get(&lookup.to_ascii_lowercase()) {
+                            if rendered_only {
                                 if is_image {
-                                    out.rendered_images.push(target.to_owned());
+                                    out.rendered_images.push(target.clone());
                                 } else {
-                                    out.rendered_links.push(target.to_owned());
+                                    out.rendered_links.push(target.clone());
                                 }
                             } else {
-                                out.all_targets.push(target.to_owned());
+                                out.all_targets.push(target.clone());
                             }
-                            i = close_paren + 1;
-                            continue;
                         } else if !rendered_only {
-                            out.malformed_links.push(cleaned[i..].to_owned());
+                            out.unresolved_refs.push(lookup.to_owned());
                         }
-                    } else if bytes.get(after_bracket) == Some(&b'[') {
-                        if let Some(close_ref) = find_matching_bracket(&cleaned, after_bracket) {
-                            let label = cleaned[after_bracket + 1..close_ref].trim();
-                            let lookup = if label.is_empty() {
-                                cleaned[bracket_start + 1..close_bracket].trim()
+                        if !is_image && inner_label.contains('[') {
+                            scan_inline_segment(inner_label, ref_defs, rendered_only, out);
+                        }
+                        i = close_ref + 1;
+                        continue;
+                    }
+                } else {
+                    let lookup = inner_label.trim().to_ascii_lowercase();
+                    if let Some(target) = ref_defs.get(&lookup) {
+                        if rendered_only {
+                            if is_image {
+                                out.rendered_images.push(target.clone());
                             } else {
-                                label
-                            };
-                            if let Some(target) = ref_defs.get(&lookup.to_ascii_lowercase()) {
-                                if rendered_only {
-                                    if is_image {
-                                        out.rendered_images.push(target.clone());
-                                    } else {
-                                        out.rendered_links.push(target.clone());
-                                    }
-                                } else {
-                                    out.all_targets.push(target.clone());
-                                }
-                            } else if !rendered_only {
-                                out.unresolved_refs.push(lookup.to_owned());
+                                out.rendered_links.push(target.clone());
                             }
-                            i = close_ref + 1;
-                            continue;
+                        } else {
+                            out.all_targets.push(target.clone());
                         }
+                        i = close_bracket + 1;
+                        continue;
                     }
                 }
             }
-            // HTML tags (`<a href="...">`, `<img src="...">`, etc.) and autolinks (`<https://...>`)
-            if bytes[i] == b'<' {
-                if let Some(close_angle) = cleaned[i + 1..].find('>') {
-                    let tag_inner = &cleaned[i + 1..i + 1 + close_angle];
-                    let trimmed_inner = tag_inner.trim();
-                    if trimmed_inner.starts_with("http://") || trimmed_inner.starts_with("https://")
-                    {
-                        if rendered_only {
-                            out.rendered_links.push(trimmed_inner.to_owned());
-                        } else {
-                            out.all_targets.push(trimmed_inner.to_owned());
-                        }
-                        i = i + 1 + close_angle + 1;
-                        continue;
-                    }
-                    let tag_name = trimmed_inner
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    for (attr, val) in extract_html_attrs(trimmed_inner) {
-                        if attr == "href" || attr == "src" {
-                            if rendered_only {
-                                if tag_name == "img" && attr == "src" {
-                                    out.rendered_images.push(val);
-                                } else if tag_name == "a" && attr == "href" {
-                                    out.rendered_links.push(val);
-                                }
-                            } else {
-                                out.all_targets.push(val);
-                            }
-                        }
+        }
+        // HTML tags (`<a href="...">`, `<img src="...">`, etc.) and autolinks (`<https://...>`)
+        if bytes[i] == b'<' {
+            if let Some(close_angle) = cleaned[i + 1..].find('>') {
+                let tag_inner = &cleaned[i + 1..i + 1 + close_angle];
+                let trimmed_inner = tag_inner.trim();
+                if trimmed_inner.starts_with("http://") || trimmed_inner.starts_with("https://") {
+                    if rendered_only {
+                        out.rendered_links.push(trimmed_inner.to_owned());
+                    } else {
+                        out.all_targets.push(trimmed_inner.to_owned());
                     }
                     i = i + 1 + close_angle + 1;
                     continue;
                 }
-            }
-            // Bare URLs (`https://...` or `http://...`)
-            if bytes[i] == b'h'
-                && (cleaned[i..].starts_with("https://") || cleaned[i..].starts_with("http://"))
-            {
-                let end = cleaned[i..]
-                    .find(|c: char| c.is_whitespace() || matches!(c, ')' | '>' | '"' | '\''))
-                    .map(|off| i + off)
-                    .unwrap_or(cleaned.len());
-                let url = cleaned[i..end].trim_end_matches(['.', ',', ';', ':', '!', '?']);
-                if !url.is_empty() {
-                    if rendered_only {
-                        out.rendered_links.push(url.to_owned());
-                    } else {
-                        out.all_targets.push(url.to_owned());
+                let tag_name = trimmed_inner
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                for (attr, val) in extract_html_attrs(trimmed_inner) {
+                    if attr == "href" || attr == "src" {
+                        if rendered_only {
+                            if tag_name == "img" && attr == "src" {
+                                out.rendered_images.push(val);
+                            } else if tag_name == "a" && attr == "href" {
+                                out.rendered_links.push(val);
+                            }
+                        } else {
+                            out.all_targets.push(val);
+                        }
                     }
                 }
-                i = end;
+                i = i + 1 + close_angle + 1;
                 continue;
             }
-            i += 1;
         }
+        // Bare URLs (`https://...` or `http://...`)
+        if bytes[i] == b'h'
+            && (cleaned[i..].starts_with("https://") || cleaned[i..].starts_with("http://"))
+        {
+            let end = cleaned[i..]
+                .find(|c: char| c.is_whitespace() || matches!(c, ')' | '>' | '"' | '\''))
+                .map(|off| i + off)
+                .unwrap_or(cleaned.len());
+            let url = cleaned[i..end].trim_end_matches(['.', ',', ';', ':', '!', '?']);
+            if !url.is_empty() {
+                if rendered_only {
+                    out.rendered_links.push(url.to_owned());
+                } else {
+                    out.all_targets.push(url.to_owned());
+                }
+            }
+            i = end;
+            continue;
+        }
+        i += 1;
     }
 }
 
@@ -3005,10 +3077,8 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
         "App version: 1.0.0"
     );
 
-    // Tag a new commit 2.0.0 and confirm build.rs reruns automatically.
-    fs::write(embed_crate.join("README.md"), "v2\n").unwrap();
-    git(&embed_crate, &["add", "README.md"]);
-    git(&embed_crate, &["commit", "-q", "-m", "Release 2.0.0"]);
+    // Tag HEAD with 2.0.0 with NO package file edits and confirm cargo:rerun-if-changed
+    // triggers a build.rs rerun automatically (without `cargo clean`).
     git(&embed_crate, &["tag", "2.0.0"]);
 
     let run2 = ProcessCommand::new(env!("CARGO"))

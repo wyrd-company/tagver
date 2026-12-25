@@ -52,11 +52,11 @@ Type "git log --oneline --decorate -2"
 Enter
 Sleep 1s
 
-Type "tagver --tag-prefix release- --auto-increment minor --build-metadata ci --format json"
+Type "tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json"
 Enter
 Sleep 1.8s
 
-Type "tagver --tag-prefix release- --auto-increment minor --build-metadata ci --format json | python3 parse_outputs.py"
+Type "tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json | python3 parse_outputs.py"
 Enter
 Sleep 3.5s
 

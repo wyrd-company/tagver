@@ -9,7 +9,7 @@ Install the `tagver` CLI with Homebrew, Cargo, a prebuilt GitHub release archive
 
 ## Homebrew
 
-Install from the Wyrd Company Homebrew tap on macOS or Linux:
+Install from the Wyrd Company Homebrew tap on macOS (Apple Silicon) or Linux (Intel Mac users should install with Cargo instead):
 
 ```sh
 brew install wyrd-company/tools/tagver
@@ -24,10 +24,10 @@ brew install tagver
 
 ## Cargo
 
-The CLI crate is published on crates.io as `tagver-cli` and installs the `tagver` binary. Building from source with Cargo requires Rust 1.88 or later:
+The CLI crate is published on crates.io as `tagver-cli` and installs the `tagver` binary. Building from source with Cargo requires Rust 1.88 or later; pass `--locked` so Cargo uses the release's locked dependency versions compatible with Rust 1.88:
 
 ```sh
-cargo install tagver-cli
+cargo install tagver-cli --locked
 ```
 
 To embed version calculation in a Rust program instead, add the `tagver` library crate (see [Rust library tutorial](rust-library-tutorial.md)):
@@ -47,7 +47,7 @@ Download a release archive for your platform from the [latest GitHub release](ht
 | macOS arm64 (Apple Silicon) | `tagver-macos-arm64.tar.gz` |
 | Windows x86_64 | `tagver-windows-x86_64.zip` |
 
-Unix `.tar.gz` archives contain a directory holding the `tagver` binary. For Linux x86_64, extract and install it onto your `PATH`:
+Unix `.tar.gz` archives contain a directory holding the `tagver` binary. Prebuilt Linux binaries are dynamically linked and require glibc 2.34 or later (Ubuntu 22.04+, Debian 12+, or newer); on older glibc distributions such as Ubuntu 20.04 or musl distributions such as Alpine, install from source with Cargo instead. For Linux x86_64, extract and install it onto your `PATH`:
 
 ```sh
 curl -LO https://github.com/wyrd-company/tagver/releases/latest/download/tagver-linux-x86_64.tar.gz

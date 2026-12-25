@@ -6,7 +6,7 @@ order: 5
 
 Tagver calculates SemVer 2.0.0 version numbers directly from Git tags and commit history, with no version files to commit and no branch-naming conventions to maintain.
 
-It is inspired by [MinVer](https://github.com/adamralph/minver) and built in Rust on [gitoxide](https://github.com/GitoxideLabs/gitoxide) so it runs as a single statically linked binary or an embedded Rust library without shelling out to `git`.
+It is inspired by [MinVer](https://github.com/adamralph/minver) and built in Rust on [gitoxide](https://github.com/GitoxideLabs/gitoxide) so it runs as a single native binary or an embedded Rust library without shelling out to `git`.
 
 ## Why tag-driven versioning
 

@@ -21,7 +21,7 @@ This project is heavily influenced by the [MinVer](https://github.com/adamralph/
 - **Tag-driven versioning**: Uses Git tags as the single source of truth for versions
 - **Height calculation**: Automatically calculates distance from tagged commits to generate alpha versions
 - **Cross-platform**: Single binary that runs anywhere Rust compiles
-- **Zero dependencies**: Statically linked binary with no runtime dependencies
+- **Self-contained binary**: Single native executable with no external `git` CLI dependency (prebuilt Linux binaries require glibc 2.34+)
 - **Environment variable support**: Fully configurable using environment variables
 - **JSON formatted version output**: Outputs version information to JSON for easy scripting
 - **First-parent traversal**: Correctly handles merge commits seamlessly
@@ -31,7 +31,7 @@ This project is heavily influenced by the [MinVer](https://github.com/adamralph/
 ## Installation
 
 ```bash
-cargo install tagver-cli
+cargo install tagver-cli --locked
 ```
 
 ```bash

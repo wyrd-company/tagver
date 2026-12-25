@@ -8,11 +8,13 @@ use serde::Serialize;
 /// # Examples
 /// Parsing and formatting a version:
 /// ```rust
-/// use tagver::{Version, TagVerError};
+/// use tagver::{TagVerError, Version};
 ///
-/// let version: Version = "1.2.3".parse()?;
-/// assert_eq!(version.to_string(), "1.2.3");
-/// # Ok::<_, TagVerError>(())
+/// fn main() -> Result<(), TagVerError> {
+///     let version: Version = "1.2.3".parse()?;
+///     assert_eq!(version.to_string(), "1.2.3");
+///     Ok(())
+/// }
 /// ```
 #[derive(Debug, Clone, Serialize)]
 pub struct Version {

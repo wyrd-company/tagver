@@ -10,10 +10,10 @@ The `tagver` library crate exposes the same Git discovery and version calculatio
 
 The crate root provides two top-level functions for two distinct caller needs:
 
-- **`calculate_version`** discovers a Git repository at or above the given path and returns `TagVerError::GitRepoNotFound` if none exists. Use it in release automation and CLI tools where running outside a repository is a configuration error.
-- **`calculate_version_with_fallback`** treats `TagVerError::GitRepoNotFound` as an untagged repository and synthesizes the default version (`0.0.0-alpha.0`, honoring `default_prerelease_identifiers`, `minimum_major_minor`, and `build_metadata`), while still propagating unexpected Git errors. Use it in build scripts (`build.rs`) or tools that may run from extracted source tarballs.
+- **`calculate_version`** discovers a Git repository at or above the given path and returns `TagVerError::GitRepoNotFound` if opening it fails. Use it in release automation and CLI tools where running outside a valid repository is a configuration error.
+- **`calculate_version_with_fallback`** treats `TagVerError::GitRepoNotFound` as an untagged repository and synthesizes the default version (`0.0.0-alpha.0`, honoring `default_prerelease_identifiers`, `minimum_major_minor`, and `build_metadata`). Because `Repository::discover` maps every failure to open a repository (including a malformed `.git/config`) to `TagVerError::GitRepoNotFound`, any repository-opening failure takes the fallback; `TagVerError::Other` errors from reading references or `HEAD` after opening still propagate. Use it in build scripts (`build.rs`) or tools that may run from extracted source tarballs.
 
-Both functions return `CalculationResult`, which carries `version`, `height`, `is_from_tag`, and `work_dir`, and implements `Display` and `serde::Serialize`.
+Both functions take the repository path from their `work_dir` parameter (ignoring `Config::work_dir` and `Config::verbosity`, which are populated for callers such as the CLI) and return `CalculationResult`, which carries `version`, `height`, `is_from_tag`, and `work_dir`, and implements `Display` and `serde::Serialize`.
 
 ## Pure-Rust Git discovery and traversal
 

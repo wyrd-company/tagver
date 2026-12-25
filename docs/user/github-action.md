@@ -98,6 +98,6 @@ The Action runs `tagver --format json` and maps the JSON fields to step outputs 
 tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json
 ```
 
-![Terminal recording showing tagver --format json and the Action output extraction printing version, major, minor, patch, pre-release, and build-metadata one commit after tag release-1.0.0.](assets/github-action.gif)
+![Terminal recording showing tagver --format json and a local script reproducing the Action output mapping for version, major, minor, patch, pre-release, and build-metadata one commit after tag release-1.0.0.](assets/github-action.gif)
 
-In the recording above, one commit after `release-1.0.0`, `tagver` emits JSON with `version` `"1.1.0-alpha.0.1+ci"`, `major` `1`, `minor` `1`, `patch` `0`, `pre_release` `["alpha", "0", "1"]`, and `build_metadata` `"ci"`, and the Action's extraction step writes the corresponding step outputs (`version=1.1.0-alpha.0.1+ci`, `major=1`, `minor=1`, `patch=0`, `pre-release=alpha.0.1`, and `build-metadata=ci`).
+In the recording above, one commit after `release-1.0.0`, `tagver` emits JSON with `version` `"1.1.0-alpha.0.1+ci"`, `major` `1`, `minor` `1`, `patch` `0`, `pre_release` `["alpha", "0", "1"]`, and `build_metadata` `"ci"`, and `parse_outputs.py` reproduces the Action's JSON-to-step-outputs mapping locally (`version=1.1.0-alpha.0.1+ci`, `major=1`, `minor=1`, `patch=0`, `pre-release=alpha.0.1`, and `build-metadata=ci`).

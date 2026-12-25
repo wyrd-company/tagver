@@ -18,7 +18,7 @@ cargo add --build tagver@0.1
 
 ## Write `build.rs` with fallback and rebuild triggers
 
-Create `build.rs` at the crate root. Use `calculate_version_with_fallback` so builds outside a Git checkout resolve to `0.0.0-alpha.0` instead of failing, and emit `cargo:rerun-if-changed` directives for the Git directory's `HEAD`, `refs`, and `packed-refs` so Cargo reruns the script after new commits or tags:
+Create `build.rs` at the crate root. Use `calculate_version_with_fallback` so builds outside a Git checkout resolve to `0.0.0-alpha.0` instead of failing, and emit `cargo:rerun-if-changed` directives for the per-worktree `HEAD` and the common Git directory's `refs` and `packed-refs` so Cargo reruns the script after new commits or tags in both regular checkouts and linked worktrees:
 
 ```rust
 use std::path::PathBuf;
@@ -29,9 +29,13 @@ fn main() {
 
     if let Ok(repo) = Repository::discover(&manifest_dir) {
         let git_dir = repo.inner().git_dir();
+        let common_dir = repo.inner().common_dir();
         println!("cargo:rerun-if-changed={}", git_dir.join("HEAD").display());
-        println!("cargo:rerun-if-changed={}", git_dir.join("refs").display());
-        let packed_refs = git_dir.join("packed-refs");
+        println!(
+            "cargo:rerun-if-changed={}",
+            common_dir.join("refs").display()
+        );
+        let packed_refs = common_dir.join("packed-refs");
         if packed_refs.exists() {
             println!("cargo:rerun-if-changed={}", packed_refs.display());
         }
@@ -44,8 +48,6 @@ fn main() {
     println!("cargo:rustc-env=APP_VERSION={version}");
 }
 ```
-
-If you run inside a linked Git worktree where shared tags live under the common Git directory, run `cargo clean -p <your-crate>` after tagging if Cargo caches an older `build.rs` output.
 
 ## Read the embedded version in `src/main.rs`
 
@@ -69,9 +71,10 @@ cargo run
 App version: 1.0.0
 ```
 
-After committing a change and running `git tag 2.0.0`, run `cargo run` again:
+After running `git tag 2.0.0` with no source file changes, run `cargo run` again:
 
 ```sh
+git tag 2.0.0
 cargo run
 ```
 
