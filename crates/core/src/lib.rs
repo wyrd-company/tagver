@@ -125,9 +125,13 @@ pub fn calculate_version_with_fallback(
 /// ```
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct CalculationResult {
+    /// Calculated semantic version.
     pub version: Version,
+    /// Number of first-parent commits walked from `HEAD` to the base tag (or root).
     pub height: u32,
+    /// `true` when `HEAD` sits directly on a matching version tag (`height == 0`).
     pub is_from_tag: bool,
+    /// Working directory analyzed for this calculation.
     pub work_dir: std::path::PathBuf,
 }
 

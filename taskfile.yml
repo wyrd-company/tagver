@@ -35,6 +35,11 @@ tasks:
       - task: lint
       - task: test
 
+  docs:generate:
+    desc: Regenerate published CLI, configuration, GitHub Action, and Rust library reference pages in docs/user
+    cmds:
+      - TAGVER_BLESS=1 cargo test -p tagver-cli user_docs::the_generated_reference_is_committed
+
   brand:
     desc: Generate the brand assets in docs/user/assets/ from DESIGN.md
     dir: scripts/brand

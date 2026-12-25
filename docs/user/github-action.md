@@ -1,77 +1,99 @@
 ---
 product: tagver
 title: GitHub Action
-order: 5
+order: 4
 ---
 
-tagver ships a composite GitHub Action that downloads the prebuilt `tagver`
-binary from releases, runs it in your checkout, and exposes the calculated
-version and its components as step outputs.
+Run `tagver` in GitHub Actions to calculate your repository's version and pass the full version and its individual SemVer components to later workflow steps.
 
-Pre-1.0 consumers pin the Action to an exact release tag. The current release
-is `wyrd-company/tagver@0.1.5`.
+Before 1.0, pin the Action to an exact release tag such as `wyrd-company/tagver@0.1.8` rather than a floating major tag. For the full generated list of Action inputs, outputs, and runner requirements, see [GitHub Action reference](github-action-reference.md).
 
-## Inputs
+## Calculate a version in a workflow
 
-All inputs are optional.
-
-| Input | Description | Default |
-| --- | --- | --- |
-| `tag-prefix` | Tag prefix to filter tags (e.g. `release-` for `release-1.0.0`) | none |
-| `auto-increment` | Auto-increment policy: `major`, `minor`, `patch` | none |
-| `default-pre-release-identifiers` | Default pre-release identifiers (e.g. `alpha.0`) | none |
-| `minimum-major-minor` | Minimum `major.minor` version constraint (e.g. `1.0`) | none |
-| `build-metadata` | Build metadata to append to versions | none |
-| `ignore-height` | Ignore height in version calculation | `false` |
-| `working-directory` | Working directory to analyze | `.` |
-| `tagver-version` | Version of tagver to download (e.g. `0.1.5`, or `latest`) | `latest` |
-
-## Outputs
-
-| Output | Description |
-| --- | --- |
-| `version` | The full calculated version |
-| `major` | The major version component |
-| `minor` | The minor version component |
-| `patch` | The patch version component |
-| `pre-release` | The pre-release component (if any) |
-| `build-metadata` | The build metadata component (if any) |
-
-## Usage
-
-Check out the full history (`fetch-depth: 0`) so tagver can see your tags and
-commit height, then read the outputs from the step's `id`.
+Save [tagver-workflow.yml](examples/tagver-workflow.yml) as `.github/workflows/version.yml`:
 
 ```yaml
-steps:
-  - uses: actions/checkout@v4
-    with:
-      fetch-depth: 0
+name: Calculate version
 
-  - name: Calculate version
-    id: tagver
-    uses: wyrd-company/tagver@0.1.5
-    with: # all optional
-      tag-prefix: 'release-'
-      auto-increment: patch
-      default-pre-release-identifiers: 'alpha.0'
-      minimum-major-minor: '1.0'
-      build-metadata: ci
-      ignore-height: false
-      working-directory: '.'
-      tagver-version: latest
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-  - name: Use version
-    run: |
-      echo "Full:           ${{ steps.tagver.outputs.version }}"
-      echo "Major:          ${{ steps.tagver.outputs.major }}"
-      echo "Minor:          ${{ steps.tagver.outputs.minor }}"
-      echo "Patch:          ${{ steps.tagver.outputs.patch }}"
-      echo "Pre-release:    ${{ steps.tagver.outputs.pre-release }}"
-      echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate version
+        id: tagver
+        uses: wyrd-company/tagver@0.1.8
+
+      - name: Print version outputs
+        run: |
+          echo "Full:           ${{ steps.tagver.outputs.version }}"
+          echo "Major:          ${{ steps.tagver.outputs.major }}"
+          echo "Minor:          ${{ steps.tagver.outputs.minor }}"
+          echo "Patch:          ${{ steps.tagver.outputs.patch }}"
+          echo "Pre-release:    ${{ steps.tagver.outputs.pre-release }}"
+          echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"
 ```
 
-> The Action supports Linux x86_64 and arm64, macOS arm64, and Windows x86_64.
-> It selects the matching release asset, so `fetch-depth: 0` on
-> `actions/checkout` provides the complete history needed for accurate height
-> calculation.
+Set `fetch-depth: 0` on `actions/checkout` so Git fetches all commits and tags; shallow clones can prevent `tagver` from reaching the nearest ancestor tag.
+
+## Customize Action inputs for tagged releases
+
+To filter prefixed tags, change the auto-increment component, enforce a minimum `major.minor` floor, stamp build metadata, or pin the downloaded `tagver` CLI version, save [tagver-release-workflow.yml](examples/tagver-release-workflow.yml):
+
+```yaml
+name: Release version
+
+on:
+  push:
+    tags:
+      - 'release-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate release version
+        id: tagver
+        uses: wyrd-company/tagver@0.1.8
+        with:
+          tag-prefix: 'release-'
+          auto-increment: minor
+          default-pre-release-identifiers: 'alpha.0'
+          minimum-major-minor: '1.0'
+          build-metadata: ci
+          ignore-height: false
+          working-directory: '.'
+          tagver-version: '0.1.8'
+
+      - name: Print calculated version
+        run: echo "Calculated ${{ steps.tagver.outputs.version }}"
+```
+
+Pass bare SemVer release tags without a leading `v` to `tagver-version` (for example `'0.1.8'`), or omit it to use `'latest'`.
+
+## Verify the expected outputs locally
+
+The Action runs `tagver --format json` and maps the JSON fields to step outputs (`pre_release` joins its array items with `.` for the `pre-release` output, and `null` `build_metadata` becomes an empty string). To verify what your workflow will receive before pushing, run `tagver` locally with the same flags:
+
+```sh
+tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json
+```

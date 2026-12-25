@@ -5,84 +5,75 @@ order: 2
 install: true
 ---
 
-tagver is a single statically linked binary with no runtime dependencies.
-Choose whichever method fits your platform.
-
-## Cargo (crates.io)
-
-The CLI is published as `tagver-cli` and installs a binary named `tagver`.
-
-```bash
-cargo install tagver-cli
-```
-
-The library crate is published separately as `tagver` if you want to embed
-version calculation in your own Rust program:
-
-```bash
-cargo add tagver
-```
+Install the `tagver` CLI with Homebrew, Cargo, a prebuilt GitHub release archive, or by building from source.
 
 ## Homebrew
 
-tagver is available from the Wyrd Company Homebrew tap.
+Install from the Wyrd Company Homebrew tap on macOS or Linux:
 
-```bash
+```sh
 brew install wyrd-company/tools/tagver
 ```
 
-Or tap first, then install by short name:
+Or tap once and install by short name:
 
-```bash
+```sh
 brew tap wyrd-company/tools
 brew install tagver
 ```
 
-## Prebuilt release binaries
+## Cargo
 
-Each release ships prebuilt archives on GitHub. Download the one for your
-platform from the [latest release](https://github.com/wyrd-company/tagver/releases/latest):
+The CLI crate is published on crates.io as `tagver-cli` and installs the `tagver` binary. Building from source with Cargo requires Rust 1.88 or later:
 
-| Platform | Asset |
+```sh
+cargo install tagver-cli
+```
+
+To embed version calculation in a Rust program instead, add the `tagver` library crate (see [Rust library tutorial](rust-library-tutorial.md)):
+
+```sh
+cargo add tagver
+```
+
+## Prebuilt release archives
+
+Download a release archive for your platform from the [latest GitHub release](https://github.com/wyrd-company/tagver/releases/latest):
+
+| Platform | Archive asset |
 | --- | --- |
 | Linux x86_64 | `tagver-linux-x86_64.tar.gz` |
 | Linux arm64 | `tagver-linux-arm64.tar.gz` |
 | macOS arm64 (Apple Silicon) | `tagver-macos-arm64.tar.gz` |
 | Windows x86_64 | `tagver-windows-x86_64.zip` |
 
-Each archive contains a directory holding the `tagver` binary
-(`tagver.exe` on Windows). Extract it and place the binary on your `PATH`:
+Unix `.tar.gz` archives contain a directory holding the `tagver` binary. For Linux x86_64, extract and install it onto your `PATH`:
 
-```bash
-# Linux x86_64 example
+```sh
 curl -LO https://github.com/wyrd-company/tagver/releases/latest/download/tagver-linux-x86_64.tar.gz
 tar -xzf tagver-linux-x86_64.tar.gz
 sudo install tagver-linux-x86_64/tagver /usr/local/bin/tagver
 ```
 
+The Windows archive (`tagver-windows-x86_64.zip`) contains `tagver.exe` directly at the archive root. Extract `tagver.exe` into a directory on your `PATH`.
+
 ## Build from source
 
-Building requires a Rust toolchain at or above the minimum supported Rust
-version (MSRV) of **1.88**.
+Building from a local clone requires Rust 1.88 or later:
 
-```bash
+```sh
 git clone https://github.com/wyrd-company/tagver.git
 cd tagver
-cargo build --release --workspace
-# binary at target/release/tagver
-```
-
-To install it directly onto your `PATH` from a local checkout:
-
-```bash
 cargo install --path crates/cli
 ```
 
-## Verify
+## Verify the installation
 
-Confirm the install and check the build details:
+Confirm that `tagver` is on your `PATH` and check its build details:
 
-```bash
+```sh
 tagver --version
 tagver --help
 ```
+
+Follow [Getting started](getting-started.md) to walk through your first version calculation.

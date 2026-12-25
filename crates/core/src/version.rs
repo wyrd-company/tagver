@@ -16,10 +16,15 @@ use serde::Serialize;
 /// ```
 #[derive(Debug, Clone, Serialize)]
 pub struct Version {
+    /// Major version component.
     pub major: u32,
+    /// Minor version component.
     pub minor: u32,
+    /// Patch version component.
     pub patch: u32,
+    /// Dot-separated pre-release identifiers (empty for RTM versions).
     pub prerelease: Vec<String>,
+    /// Optional build metadata string (without the leading `+`).
     pub build_metadata: Option<String>,
 }
 

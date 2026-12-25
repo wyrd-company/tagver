@@ -8,8 +8,75 @@ use tagver::{calculate_version, Config, TagVerError, Verbosity, VersionPart};
 use tracing::{debug, error, info, warn};
 use tracing_subscriber::FmtSubscriber;
 
+#[cfg(test)]
+mod user_docs;
+
 shadow_rs::shadow!(build);
 const CLI_VERSION: &str = env!("TAGVER_CALCULATED_VERSION");
+
+const ENV_TAG_PREFIX: &str = "TAGVER_TAGPREFIX";
+const ENV_AUTO_INCREMENT: &str = "TAGVER_AUTOINCREMENT";
+const ENV_DEFAULT_PRERELEASE: &str = "TAGVER_DEFAULTPRERELEASEIDENTIFIERS";
+const ENV_MINIMUM_MAJOR_MINOR: &str = "TAGVER_MINIMUMMAJORMINOR";
+const ENV_IGNORE_HEIGHT: &str = "TAGVER_IGNOREHEIGHT";
+const ENV_BUILD_METADATA: &str = "TAGVER_BUILDMETADATA";
+const ENV_VERBOSITY: &str = "TAGVER_VERBOSITY";
+
+#[cfg(test)]
+struct EnvOptionSpec {
+    cli_long: &'static str,
+    env_var: &'static str,
+    accepted_values: &'static str,
+    empty_behavior: &'static str,
+}
+
+#[cfg(test)]
+const ENV_OPTION_SPECS: &[EnvOptionSpec] = &[
+    EnvOptionSpec {
+        cli_long: "tag-prefix",
+        env_var: ENV_TAG_PREFIX,
+        accepted_values: "String prefix (e.g., `v`, `release-`)",
+        empty_behavior: "Empty string is ignored and keeps the default",
+    },
+    EnvOptionSpec {
+        cli_long: "auto-increment",
+        env_var: ENV_AUTO_INCREMENT,
+        accepted_values: "`major`, `minor`, `patch` (case-insensitive)",
+        empty_behavior: "Unrecognized values are ignored and keep the default",
+    },
+    EnvOptionSpec {
+        cli_long: "default-pre-release-identifiers",
+        env_var: ENV_DEFAULT_PRERELEASE,
+        accepted_values: "Dot-separated identifiers (e.g., `alpha.0`, `preview.1`)",
+        empty_behavior: "Empty string is ignored and keeps the default",
+    },
+    EnvOptionSpec {
+        cli_long: "minimum-major-minor",
+        env_var: ENV_MINIMUM_MAJOR_MINOR,
+        accepted_values: "`<major>.<minor>` unsigned integers (e.g., `1.0`)",
+        empty_behavior: "Unparseable values are ignored and keep the default",
+    },
+    EnvOptionSpec {
+        cli_long: "ignore-height",
+        env_var: ENV_IGNORE_HEIGHT,
+        accepted_values: "`true`, `false`",
+        empty_behavior: "Non-boolean values are ignored and keep the default",
+    },
+    EnvOptionSpec {
+        cli_long: "build-metadata",
+        env_var: ENV_BUILD_METADATA,
+        accepted_values: "SemVer build metadata string (e.g., `ci.42`)",
+        empty_behavior: "Empty string is ignored and keeps the default",
+    },
+    EnvOptionSpec {
+        cli_long: "verbosity",
+        env_var: ENV_VERBOSITY,
+        accepted_values:
+            "`quiet`, `normal`, `verbose` (`info`), `debug`, `trace` (case-insensitive)",
+        empty_behavior:
+            "Unrecognized values are ignored; CLI tracing initializes before reading this variable",
+    },
+];
 
 #[derive(Parser, Debug, Clone)]
 #[command(name = "tagver")]
@@ -204,44 +271,44 @@ fn build_config(args: &Args) -> Config {
 fn apply_env_vars(config: &mut Config) {
     use std::env;
 
-    if let Ok(tag_prefix) = env::var("TAGVER_TAGPREFIX") {
+    if let Ok(tag_prefix) = env::var(ENV_TAG_PREFIX) {
         if !tag_prefix.is_empty() {
             config.tag_prefix = tag_prefix;
         }
     }
 
-    if let Ok(auto_inc) = env::var("TAGVER_AUTOINCREMENT") {
+    if let Ok(auto_inc) = env::var(ENV_AUTO_INCREMENT) {
         if let Ok(part) = auto_inc.parse::<VersionPart>() {
             config.auto_increment = part;
         }
     }
 
-    if let Ok(identifiers) = env::var("TAGVER_DEFAULTPRERELEASEIDENTIFIERS") {
+    if let Ok(identifiers) = env::var(ENV_DEFAULT_PRERELEASE) {
         if !identifiers.is_empty() {
             config.default_prerelease_identifiers =
                 identifiers.split('.').map(|s| s.to_string()).collect();
         }
     }
 
-    if let Ok(min_mm) = env::var("TAGVER_MINIMUMMAJORMINOR") {
+    if let Ok(min_mm) = env::var(ENV_MINIMUM_MAJOR_MINOR) {
         if let Ok(minor_major) = tagver::config::MajorMinor::parse(&min_mm) {
             config.minimum_major_minor = Some(minor_major);
         }
     }
 
-    if let Ok(ignore_height) = env::var("TAGVER_IGNOREHEIGHT") {
+    if let Ok(ignore_height) = env::var(ENV_IGNORE_HEIGHT) {
         if let Ok(value) = ignore_height.parse::<bool>() {
             config.ignore_height = value;
         }
     }
 
-    if let Ok(build_meta) = env::var("TAGVER_BUILDMETADATA") {
+    if let Ok(build_meta) = env::var(ENV_BUILD_METADATA) {
         if !build_meta.is_empty() {
             config.build_metadata = Some(build_meta);
         }
     }
 
-    if let Ok(verbosity) = env::var("TAGVER_VERBOSITY") {
+    if let Ok(verbosity) = env::var(ENV_VERBOSITY) {
         if let Ok(level) = verbosity.parse::<Verbosity>() {
             config.verbosity = level;
         }
