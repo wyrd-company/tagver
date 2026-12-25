@@ -33,16 +33,16 @@ products:
     social-image: assets/social-image.png
     highlights:
       - >-
-        Reads your Git tags and commit height, and calculates a SemVer 2.0.0 version with no version file to edit.
+          Reads your Git tags and commit height, and calculates a SemVer 2.0.0 version with no version file to edit.
       - >-
-        Follows the first parent, so merge commits do not inflate the height.
+          Follows the first parent, so merge commits do not inflate the height.
       - >-
-        Sets tag prefix, auto-increment, pre-release identifiers, minimum major.minor and build metadata with flags or TAGVER_ environment variables.
+          Sets tag prefix, auto-increment, pre-release identifiers, minimum major.minor and build metadata with flags or TAGVER_ environment variables.
       - Prints the version as text, or as JSON for CI scripts.
       - >-
-        Ships as one binary with no runtime dependencies, from Homebrew, Cargo or a GitHub release archive.
+          Ships as one binary with no runtime dependencies, from Homebrew, Cargo or a GitHub release archive.
       - >-
-        Runs as a GitHub Action that exposes the version and its parts as step outputs.
+          Runs as a GitHub Action that exposes the version and its parts as step outputs.
     media:
       - src: assets/demo.gif
         caption: tagver prints the version one commit after the 1.2.3 tag.

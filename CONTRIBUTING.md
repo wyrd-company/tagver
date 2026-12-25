@@ -78,12 +78,11 @@ The [release-chain template](https://intentional.foo/docs/release/adopt/) owns t
 
 ## Public docs
 
-The public docs are `docs/user/docs.yml` and the pages under `docs/user/`.
-Everything under `docs/user/` is published to
-[wyrd.foo](https://wyrd.foo/tools/tagver/). Each page names its product with
-`product: tagver` in its front matter, and `docs.yml` lists every asset a page
-or product field uses. Other files in `docs/` are private. Do not edit
-`version` or `docs-version` in `docs.yml`: Intentional writes them.
+The public docs are `docs/user/docs.yml` and the pages and downloadable examples under `docs/user/`. Everything under `docs/user/` is published to [wyrd.foo](https://wyrd.foo/tools/tagver/). Each page names its product with `product: tagver` in its front matter, and `docs.yml` lists every asset a page or product field uses. Other files in `docs/` are private. Do not edit `version` or `docs-version` in `docs.yml`: Intentional writes them.
+
+- **Regenerate reference pages:** Run `task docs:generate` to regenerate `docs/user/command-line.md`, `docs/user/config.md`, `docs/user/github-action-reference.md`, and `docs/user/rust-library.md` from the CLI parser, configuration defaults, `action.yml`, and `crates/core/src/*.rs`. Edit the source definitions and doc comments rather than hand-editing generated pages.
+- **Regenerate terminal captures:** Run `task demo` (requires `vhs`) to regenerate `docs/user/assets/demo.gif`, `docs/user/assets/install.png`, `docs/user/assets/configure.gif`, and `docs/user/assets/github-action.png` from the scripts in `docs/demo/`.
+- **Check docs compliance:** `cargo test --workspace` (and `task check`) verifies generated reference freshness, obsolete generated pages, relative links and heading fragments, the ban on design-document links, per-listed-asset usage and navigation coverage, downloadable examples, CLI invocation parsing, and live offline execution of the Rust tutorial and how-to code.
 
 ## Code Style
 

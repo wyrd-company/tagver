@@ -18,16 +18,21 @@ tasks:
       - cargo test --workspace
 
   lint:
-    desc: Check formatting, run clippy and lint DESIGN.md
+    desc: Check formatting, clippy, Markdown, YAML, and DESIGN.md
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets -- -D warnings
+      - rumdl check .
+      - ryl check docs/user
+      - ryl format --check docs/user
       - task: design:lint
 
   format:
     desc: Apply formatting
     cmds:
       - cargo fmt --all
+      - rumdl fmt .
+      - ryl format docs/user
 
   check:
     desc: Run everything CI runs
