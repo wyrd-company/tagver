@@ -92,7 +92,7 @@ We see the full `version` alongside its numeric parts (`major`, `minor`, `patch`
 
 ## Change an option to bump the minor version
 
-By default, `tagver` increments the patch version after a release tag. Now we pass `--auto-increment minor` (documented in [Command line](command-line.md)) to target the next minor version instead:
+By default, `tagver` increments the patch version after a release tag. Now we pass `--auto-increment minor` (documented in [Command line](usage.md)) to target the next minor version instead:
 
 ```sh
 tagver --auto-increment minor
@@ -111,4 +111,4 @@ We built a Git history, calculated versions on and after a release tag in text a
 - Configure tag prefixes, environment variables, version floors, and build metadata in [Configure versioning](configure-versioning.md).
 - Run `tagver` in CI with [GitHub Action](github-action.md).
 - Read how first-parent traversal and version synthesis work in [Overview](overview.md).
-- Look up every flag, default, and JSON field in [Command line](command-line.md) and [Configuration](config.md).
+- Look up every flag, default, and JSON field in [Command line](usage.md) and [Configuration](config.md).

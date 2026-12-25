@@ -8,7 +8,7 @@ assets:
   - assets/demo.gif
   - assets/install.png
   - assets/configure.gif
-  - assets/github-action.png
+  - assets/github-action.gif
   - assets/logo.svg
   - assets/logo-dark.svg
   - assets/favicon.svg
@@ -82,7 +82,7 @@ products:
           - group: Explanation
             pages: [overview]
           - group: References
-            pages: [command-line, config, github-action-reference]
+            pages: [usage, config, github-action-reference]
       - section: Developers
         groups:
           - group: Tutorials

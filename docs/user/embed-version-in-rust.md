@@ -4,29 +4,84 @@ title: Embed repository versions in Rust
 order: 10
 ---
 
-Calculate a repository version from Rust code (including Cargo `build.rs` build scripts) without failing when a crate is compiled outside a Git checkout, and apply custom tag prefixes, minimum version floors, or build metadata.
+Embed a Git-tag version into a Rust binary at compile time using a Cargo `build.rs` script that stays safe outside a Git checkout (such as crates.io installs), refreshes when Git tags or `HEAD` change, and supports custom `Config` rules.
 
 For every public type and method signature, see [Rust library](rust-library.md).
 
-## Compute a version with fallback for non-Git builds
+## Add `tagver` as a build dependency
 
-When a crate is installed from crates.io or extracted from a source tarball, no `.git` directory is present. Use `calculate_version_with_fallback` so non-Git directories resolve cleanly to the default version (`0.0.0-alpha.0` with default configuration) instead of returning `TagVerError::GitRepoNotFound`:
+From the root of your Rust crate, add `tagver` under `[build-dependencies]` so `build.rs` can import it (use `cargo add tagver` if you also call `tagver` at runtime from `src/`):
+
+```sh
+cargo add --build tagver@0.1
+```
+
+## Write `build.rs` with fallback and rebuild triggers
+
+Create `build.rs` at the crate root. Use `calculate_version_with_fallback` so builds outside a Git checkout resolve to `0.0.0-alpha.0` instead of failing, and emit `cargo:rerun-if-changed` directives for the Git directory's `HEAD`, `refs`, and `packed-refs` so Cargo reruns the script after new commits or tags:
 
 ```rust
-use std::path::Path;
-use tagver::{calculate_version_with_fallback, Config, TagVerError};
+use std::path::PathBuf;
+use tagver::{calculate_version_with_fallback, Config, Repository};
 
-pub fn resolve_build_version(repo_dir: &Path) -> Result<String, TagVerError> {
-    let result = calculate_version_with_fallback(repo_dir, &Config::default())?;
-    Ok(result.version.to_string())
+fn main() {
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+
+    if let Ok(repo) = Repository::discover(&manifest_dir) {
+        let git_dir = repo.inner().git_dir();
+        println!("cargo:rerun-if-changed={}", git_dir.join("HEAD").display());
+        println!("cargo:rerun-if-changed={}", git_dir.join("refs").display());
+        let packed_refs = git_dir.join("packed-refs");
+        if packed_refs.exists() {
+            println!("cargo:rerun-if-changed={}", packed_refs.display());
+        }
+    }
+
+    let version = calculate_version_with_fallback(&manifest_dir, &Config::default())
+        .map(|result| result.version.to_string())
+        .unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned());
+
+    println!("cargo:rustc-env=APP_VERSION={version}");
 }
 ```
 
-In a `build.rs` script, pass `env!("CARGO_MANIFEST_DIR")` (or the workspace root) to `resolve_build_version` and emit `println!("cargo:rustc-env=APP_VERSION={version}");` so your binary can read `env!("APP_VERSION")` at compile time.
+If you run inside a linked Git worktree where shared tags live under the common Git directory, run `cargo clean -p <your-crate>` after tagging if Cargo caches an older `build.rs` output.
 
-## Configure tag prefixes, version floors, and metadata
+## Read the embedded version in `src/main.rs`
 
-Build a `Config` starting from `Config::default()` and override only the fields your application needs:
+Read the compile-time environment variable with `env!("APP_VERSION")`:
+
+```rust
+fn main() {
+    println!("App version: {}", env!("APP_VERSION"));
+}
+```
+
+## Verify the embedded version and tag refresh
+
+Run your crate inside a Git repository tagged `1.0.0`, then commit and tag `2.0.0` to confirm `build.rs` refreshes automatically:
+
+```sh
+cargo run
+```
+
+```text
+App version: 1.0.0
+```
+
+After committing a change and running `git tag 2.0.0`, run `cargo run` again:
+
+```sh
+cargo run
+```
+
+```text
+App version: 2.0.0
+```
+
+## Customize `Config` for release prefixes and floors
+
+When calling `tagver` from library or binary code (`cargo add tagver@0.1`), construct a `Config` starting from `Config::default()` and override only the fields you need:
 
 ```rust
 use std::path::Path;
@@ -48,8 +103,4 @@ pub fn calculate_release_candidate(repo_dir: &Path) -> Result<CalculationResult,
 }
 ```
 
-`calculate_version` returns `TagVerError::GitRepoNotFound` if `repo_dir` is not inside a Git repository, ensuring release tooling fails loudly when pointed at the wrong directory.
-
-## Check the result
-
-Run `cargo test` in your crate against both a temporary Git repository (verifying `result.is_from_tag` and `result.height`) and a plain directory (confirming `calculate_version_with_fallback` returns `0.0.0-alpha.0`).
+One commit after tag `release-1.0.0`, `calculate_release_candidate` returns `1.1.0-rc.0.1+ci`. Because it calls `calculate_version`, it returns `TagVerError::GitRepoNotFound` if pointed at a non-Git directory.

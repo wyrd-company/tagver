@@ -35,7 +35,7 @@ tasks:
       - ryl format docs/user
 
   check:
-    desc: Run everything CI runs
+    desc: Run all lints (Rust, Markdown, YAML, DESIGN.md) and the full test suite
     cmds:
       - task: lint
       - task: test

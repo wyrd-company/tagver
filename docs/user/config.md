@@ -14,21 +14,21 @@ Settings resolve in ascending precedence order (later sources override earlier o
 
 1. **Built-in defaults** from `tagver::Config::default()`.
 2. **Environment variables** using the `TAGVER_` prefix.
-3. **Command-line flags** passed to `tagver` (see [Command line](command-line.md)).
+3. **Command-line flags** passed to `tagver` (see [Command line](usage.md)).
 
 The positional `<WORKING_DIRECTORY>` argument (default `.`) and `--format` (default `text`) are command-line only and have no environment variable equivalents. Passing `--ignore-height` enables height suppression, while clearing `TAGVER_IGNOREHEIGHT=true` requires unsetting or changing the environment variable.
 
 ## Environment variables and flags
 
-| Environment variable | CLI flag | Default | Accepted values | Notes |
-| --- | --- | --- | --- | --- |
-| `TAGVER_TAGPREFIX` | `-t`, `--tag-prefix` | empty (all SemVer tags) | String prefix (e.g., `v`, `release-`) | Empty string is ignored and keeps the default |
-| `TAGVER_AUTOINCREMENT` | `-a`, `--auto-increment` | `patch` | `major`, `minor`, `patch` (case-insensitive) | Unrecognized values are ignored and keep the default |
-| `TAGVER_DEFAULTPRERELEASEIDENTIFIERS` | `-p`, `--default-pre-release-identifiers` | `alpha.0` | Dot-separated identifiers (e.g., `alpha.0`, `preview.1`) | Empty string is ignored and keeps the default |
-| `TAGVER_MINIMUMMAJORMINOR` | `-m`, `--minimum-major-minor` | none | `<major>.<minor>` unsigned integers (e.g., `1.0`) | Unparseable values are ignored and keep the default |
-| `TAGVER_IGNOREHEIGHT` | `-i`, `--ignore-height` | `false` | `true`, `false` | Non-boolean values are ignored and keep the default |
-| `TAGVER_BUILDMETADATA` | `-b`, `--build-metadata` | none | SemVer build metadata string (e.g., `ci.42`) | Empty string is ignored and keeps the default |
-| `TAGVER_VERBOSITY` | `-v`, `--verbosity` | `normal` | `quiet`, `normal`, `verbose` (`info`), `debug`, `trace` (case-insensitive) | Unrecognized values are ignored; CLI tracing initializes before reading this variable |
+| Environment variable | CLI flag | Default | Accepted values | Environment variable behavior | CLI flag behavior |
+| --- | --- | --- | --- | --- | --- |
+| `TAGVER_TAGPREFIX` | `-t`, `--tag-prefix` | empty (all SemVer tags) | String prefix (e.g., `v`, `release-`) | Empty string is ignored and keeps the default | Empty string (`-t ""`) sets an empty prefix and overrides `TAGVER_TAGPREFIX` |
+| `TAGVER_AUTOINCREMENT` | `-a`, `--auto-increment` | `patch` | `major`, `minor`, `patch` (case-insensitive) | Unrecognized values are ignored and keep the default | Invalid values exit with code `2` |
+| `TAGVER_DEFAULTPRERELEASEIDENTIFIERS` | `-p`, `--default-pre-release-identifiers` | `alpha.0` | Dot-separated identifiers (e.g., `alpha.0`, `preview.1`) | Empty string is ignored and keeps the default | Empty string (`-p ""`) is not ignored and produces invalid SemVer (e.g., `1.2.4-.1`) |
+| `TAGVER_MINIMUMMAJORMINOR` | `-m`, `--minimum-major-minor` | none | `<major>.<minor>` unsigned integers (e.g., `1.0`) | Unparseable values are ignored and keep the default | Unparseable values are silently ignored, keeping any valid `TAGVER_MINIMUMMAJORMINOR` value or none |
+| `TAGVER_IGNOREHEIGHT` | `-i`, `--ignore-height` | `false` | `true`, `false` | Non-boolean values are ignored and keep the default | Boolean switch enabling height suppression; cannot clear `TAGVER_IGNOREHEIGHT=true` |
+| `TAGVER_BUILDMETADATA` | `-b`, `--build-metadata` | none | SemVer build metadata string (e.g., `ci.42`) | Empty string is ignored and keeps the default | Empty string (`-b ""`) is not ignored and appends a trailing `+` (invalid SemVer) |
+| `TAGVER_VERBOSITY` | `-v`, `--verbosity` | `normal` | `quiet`, `normal`, `verbose` (`info`), `debug`, `trace` (case-insensitive) | Unrecognized values are ignored; CLI tracing initializes before reading this variable so it does not affect CLI log output | Invalid values exit with code `2`; sets CLI tracing level (written to standard output) |
 
 ## Built-in defaults
 

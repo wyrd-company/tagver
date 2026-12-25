@@ -6,7 +6,7 @@ order: 3
 
 Customize how `tagver` discovers tags, increments versions, formats pre-release identifiers, enforces a version floor, and attaches build metadata using command-line flags or `TAGVER_*` environment variables.
 
-For the complete list of flags, environment variables, accepted values, and defaults, see [Command line](command-line.md) and [Configuration](config.md).
+For the complete list of flags, environment variables, accepted values, and defaults, see [Command line](usage.md) and [Configuration](config.md).
 
 ![Terminal recording showing tagver filtering release- prefixed tags, reading TAGVER_ environment variables, and overriding them with CLI flags.](assets/configure.gif)
 
@@ -104,8 +104,8 @@ tagver ../other-repo --format json
 Run `tagver` with `--format json` to inspect the calculated version fields, or pass `-v debug` when debugging locally to print the resolved `Config` struct and traversal details:
 
 ```sh
-tagver --format json
+tagver -v quiet --format json
 tagver -v debug
 ```
 
-Because `-v debug` writes log lines to standard output alongside the version, keep verbosity at `normal` (the default) or `quiet` whenever a script parses `tagver` output.
+Tracing logs share standard output with the calculated version, and the default `normal` verbosity prints `WARN` lines (for example on a shallow clone) before the version or JSON output. Whenever a script parses `tagver` output, pass the `-v quiet` CLI flag (`TAGVER_VERBOSITY` does not configure CLI logging).

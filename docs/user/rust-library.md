@@ -29,6 +29,71 @@ Minimalistic version calculation from Git tags, mirroring the original .NET MinV
 | field | `CalculationResult.is_from_tag: bool` | `true` when `HEAD` sits directly on a matching version tag (`height == 0`). |
 | field | `CalculationResult.work_dir: std::path::PathBuf` | Working directory analyzed for this calculation. |
 
+### `calculate_version`
+
+#### Examples
+
+Returning an error when the target is not a Git repository:
+
+```rust
+use tagver::{calculate_version, Config, TagVerError};
+
+let config = Config::default();
+let err = calculate_version("/tmp/not-a-repo-tagver", &config).unwrap_err();
+match err {
+    TagVerError::GitRepoNotFound(_) => {},
+    other => panic!("unexpected error: {other}"),
+}
+```
+
+#### Errors
+
+- `TagVerError::GitRepoNotFound` if the path is not inside a Git repository.
+- `TagVerError::GitCommand` or `TagVerError::Other` for underlying Git failures.
+
+Tags that do not parse as SemVer 2.0.0 are skipped during tag discovery rather than returning an error.
+
+### `calculate_version_with_fallback`
+
+#### Examples
+
+Using a non-repository directory will return the default version instead of erroring:
+
+```rust
+use tagver::{calculate_version_with_fallback, Config, TagVerError};
+
+let config = Config::default();
+let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &config)?;
+assert_eq!(result.to_string(), "0.0.0-alpha.0");
+assert!(!result.is_from_tag);
+```
+
+#### Errors
+
+- `TagVerError::GitCommand` or `TagVerError::Other` for unexpected Git errors during fallback discovery.
+
+### `CalculationResult`
+
+#### Examples
+
+```rust
+use tagver::{calculate_version_with_fallback, Config, TagVerError};
+
+let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &Config::default())?;
+assert_eq!(result.version.to_string(), "0.0.0-alpha.0");
+assert_eq!(result.height, 0);
+assert!(!result.is_from_tag);
+```
+
+### Trait implementations
+
+| Type | Trait |
+| --- | --- |
+| `CalculationResult` | `Debug` |
+| `CalculationResult` | `Clone` |
+| `CalculationResult` | `serde::Serialize` |
+| `CalculationResult` | `std::fmt::Display` |
+
 ## `tagver::config`
 
 Configuration for TagVer operations.
@@ -59,6 +124,54 @@ Configuration for TagVer operations.
 | field | `Config.ignore_height: bool` | When `true`, uses effective height 0 during version synthesis (default: `false`). |
 | field | `Config.verbosity: Verbosity` | Configured logging verbosity level (default: `Verbosity::Normal`). |
 
+### `Config`
+
+#### Defaults
+
+- `work_dir`: current directory (`.`)
+- `tag_prefix`: empty (accept all tags)
+- `auto_increment`: `VersionPart::Patch`
+- `default_prerelease_identifiers`: `"alpha.0"`
+- `ignore_height`: `false`
+- `verbosity`: `Verbosity::Normal`
+
+#### Examples
+
+```rust
+use tagver::{Config, VersionPart};
+
+let mut config = Config::default();
+config.tag_prefix = "v".into();
+config.auto_increment = VersionPart::Minor;
+config.ignore_height = true;
+
+assert_eq!(config.tag_prefix, "v");
+assert_eq!(config.auto_increment, VersionPart::Minor);
+assert!(config.ignore_height);
+```
+
+### Trait implementations
+
+| Type | Trait |
+| --- | --- |
+| `Verbosity` | `Debug` |
+| `Verbosity` | `Clone` |
+| `Verbosity` | `PartialEq` |
+| `Verbosity` | `Eq` |
+| `Verbosity` | `FromStr` |
+| `VersionPart` | `Debug` |
+| `VersionPart` | `Clone` |
+| `VersionPart` | `PartialEq` |
+| `VersionPart` | `Eq` |
+| `VersionPart` | `FromStr` |
+| `MajorMinor` | `Debug` |
+| `MajorMinor` | `Clone` |
+| `MajorMinor` | `PartialEq` |
+| `MajorMinor` | `Eq` |
+| `Config` | `Debug` |
+| `Config` | `Clone` |
+| `Config` | `Default` |
+
 ## `tagver::error`
 
 Error types for TagVer operations.
@@ -81,6 +194,13 @@ Error types for TagVer operations.
 | variant | `TagVerError::Parse(std::num::ParseIntError)` | Error display: `Parse error: {0}`. |
 | variant | `TagVerError::Semver(semver::Error)` | Error display: `Semver error: {0}`. |
 | variant | `TagVerError::Other(String)` | Error display: `Other error: {0}`. |
+
+### Trait implementations
+
+| Type | Trait |
+| --- | --- |
+| `TagVerError` | `Error` |
+| `TagVerError` | `Debug` |
 
 ## `tagver::git`
 
@@ -108,6 +228,13 @@ Tag parsing and management functionality.
 | field | `VersionTag.version: Version` | Parsed semantic version after stripping any configured tag prefix. |
 | field | `VersionTag.tag_name: String` | Full Git tag name as stored in `refs/tags/`. |
 | fn | `pub fn parse_tags(repo: &gix::Repository, config: &Config) -> Result<(TagMap, Vec<String>)>` | Parse all tags in the repository that match the configured prefix. |
+
+### Trait implementations
+
+| Type | Trait |
+| --- | --- |
+| `VersionTag` | `Debug` |
+| `VersionTag` | `Clone` |
 
 ## `tagver::version`
 
@@ -137,4 +264,31 @@ Version representation and calculation.
 | method | `Version::with_build_metadata(&self, build_metadata: &str) -> Self` | Create version with build metadata. |
 | method | `Version::default(default_prerelease: &[String]) -> Self` | Create default version. |
 | method | `MajorMinor::new(major: u32, minor: u32) -> Self` | Create a new major.minor constraint. |
+
+### `Version`
+
+#### Examples
+
+Parsing and formatting a version:
+
+```rust
+use tagver::{Version, TagVerError};
+
+let version: Version = "1.2.3".parse()?;
+assert_eq!(version.to_string(), "1.2.3");
+```
+
+### Trait implementations
+
+| Type | Trait |
+| --- | --- |
+| `Version` | `Debug` |
+| `Version` | `Clone` |
+| `Version` | `Serialize` |
+| `Version` | `std::fmt::Display` |
+| `Version` | `std::str::FromStr` |
+| `Version` | `PartialEq` |
+| `Version` | `Eq` |
+| `Version` | `PartialOrd` |
+| `Version` | `Ord` |
 

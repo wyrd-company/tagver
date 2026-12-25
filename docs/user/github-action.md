@@ -45,7 +45,7 @@ jobs:
           echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"
 ```
 
-Set `fetch-depth: 0` on `actions/checkout` so Git fetches all commits and tags; shallow clones can prevent `tagver` from reaching the nearest ancestor tag.
+Set `fetch-depth: 0` on `actions/checkout` so Git fetches all commits and tags. On a shallow clone, `tagver` prints a `WARN` line to standard output before the JSON payload, which causes the Action's Calculate step to fail with exit code `1` (`Error parsing JSON: Expecting value: line 1 column 1`), in addition to preventing `tagver` from reaching the nearest ancestor tag.
 
 ## Customize Action inputs for tagged releases
 
@@ -98,6 +98,6 @@ The Action runs `tagver --format json` and maps the JSON fields to step outputs 
 tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json
 ```
 
-![Terminal screenshot of tagver --format json outputting the exact fields parsed by the GitHub Action one commit after tag release-1.0.0.](assets/github-action.png)
+![Terminal recording showing tagver --format json and the Action output extraction printing version, major, minor, patch, pre-release, and build-metadata one commit after tag release-1.0.0.](assets/github-action.gif)
 
-In the screenshot above, one commit after `release-1.0.0`, `tagver` produces `version` `"1.1.0-alpha.0.1+ci"`, `major` `1`, `minor` `1`, `patch` `0`, `pre_release` `["alpha", "0", "1"]` (exposed as `pre-release` `"alpha.0.1"`), and `build_metadata` `"ci"` (exposed as `build-metadata` `"ci"`).
+In the recording above, one commit after `release-1.0.0`, `tagver` emits JSON with `version` `"1.1.0-alpha.0.1+ci"`, `major` `1`, `minor` `1`, `patch` `0`, `pre_release` `["alpha", "0", "1"]`, and `build_metadata` `"ci"`, and the Action's extraction step writes the corresponding step outputs (`version=1.1.0-alpha.0.1+ci`, `major=1`, `minor=1`, `patch=0`, `pre-release=alpha.0.1`, and `build-metadata=ci`).

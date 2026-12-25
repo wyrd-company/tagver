@@ -27,7 +27,8 @@ struct EnvOptionSpec {
     cli_long: &'static str,
     env_var: &'static str,
     accepted_values: &'static str,
-    empty_behavior: &'static str,
+    env_behavior: &'static str,
+    flag_behavior: &'static str,
 }
 
 #[cfg(test)]
@@ -36,45 +37,58 @@ const ENV_OPTION_SPECS: &[EnvOptionSpec] = &[
         cli_long: "tag-prefix",
         env_var: ENV_TAG_PREFIX,
         accepted_values: "String prefix (e.g., `v`, `release-`)",
-        empty_behavior: "Empty string is ignored and keeps the default",
+        env_behavior: "Empty string is ignored and keeps the default",
+        flag_behavior:
+            "Empty string (`-t \"\"`) sets an empty prefix and overrides `TAGVER_TAGPREFIX`",
     },
     EnvOptionSpec {
         cli_long: "auto-increment",
         env_var: ENV_AUTO_INCREMENT,
         accepted_values: "`major`, `minor`, `patch` (case-insensitive)",
-        empty_behavior: "Unrecognized values are ignored and keep the default",
+        env_behavior: "Unrecognized values are ignored and keep the default",
+        flag_behavior: "Invalid values exit with code `2`",
     },
     EnvOptionSpec {
         cli_long: "default-pre-release-identifiers",
         env_var: ENV_DEFAULT_PRERELEASE,
         accepted_values: "Dot-separated identifiers (e.g., `alpha.0`, `preview.1`)",
-        empty_behavior: "Empty string is ignored and keeps the default",
+        env_behavior: "Empty string is ignored and keeps the default",
+        flag_behavior:
+            "Empty string (`-p \"\"`) is not ignored and produces invalid SemVer (e.g., `1.2.4-.1`)",
     },
     EnvOptionSpec {
         cli_long: "minimum-major-minor",
         env_var: ENV_MINIMUM_MAJOR_MINOR,
         accepted_values: "`<major>.<minor>` unsigned integers (e.g., `1.0`)",
-        empty_behavior: "Unparseable values are ignored and keep the default",
+        env_behavior: "Unparseable values are ignored and keep the default",
+        flag_behavior:
+            "Unparseable values are silently ignored, keeping any valid `TAGVER_MINIMUMMAJORMINOR` value or none",
     },
     EnvOptionSpec {
         cli_long: "ignore-height",
         env_var: ENV_IGNORE_HEIGHT,
         accepted_values: "`true`, `false`",
-        empty_behavior: "Non-boolean values are ignored and keep the default",
+        env_behavior: "Non-boolean values are ignored and keep the default",
+        flag_behavior:
+            "Boolean switch enabling height suppression; cannot clear `TAGVER_IGNOREHEIGHT=true`",
     },
     EnvOptionSpec {
         cli_long: "build-metadata",
         env_var: ENV_BUILD_METADATA,
         accepted_values: "SemVer build metadata string (e.g., `ci.42`)",
-        empty_behavior: "Empty string is ignored and keeps the default",
+        env_behavior: "Empty string is ignored and keeps the default",
+        flag_behavior:
+            "Empty string (`-b \"\"`) is not ignored and appends a trailing `+` (invalid SemVer)",
     },
     EnvOptionSpec {
         cli_long: "verbosity",
         env_var: ENV_VERBOSITY,
         accepted_values:
             "`quiet`, `normal`, `verbose` (`info`), `debug`, `trace` (case-insensitive)",
-        empty_behavior:
-            "Unrecognized values are ignored; CLI tracing initializes before reading this variable",
+        env_behavior:
+            "Unrecognized values are ignored; CLI tracing initializes before reading this variable so it does not affect CLI log output",
+        flag_behavior:
+            "Invalid values exit with code `2`; sets CLI tracing level (written to standard output)",
     },
 ];
 

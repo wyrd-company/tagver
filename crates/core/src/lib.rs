@@ -52,7 +52,8 @@ pub use version::Version;
 /// # Errors
 /// - [`TagVerError::GitRepoNotFound`] if the path is not inside a Git repository.
 /// - [`TagVerError::GitCommand`] or [`TagVerError::Other`] for underlying Git failures.
-/// - [`TagVerError::InvalidSemver`] if tags contain invalid SemVer.
+///
+/// Tags that do not parse as SemVer 2.0.0 are skipped during tag discovery rather than returning an error.
 pub fn calculate_version(
     work_dir: impl Into<std::path::PathBuf>,
     config: &Config,

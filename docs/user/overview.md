@@ -19,7 +19,7 @@ Tagver treats Git tags as the single source of truth. Any commit carrying a matc
 When `tagver` runs in a repository, it walks the Git history in five steps:
 
 1. **Tag discovery** — reads all tags under `refs/tags/` and keeps those matching the configured tag prefix.
-2. **SemVer parsing** — strips the tag prefix and parses each remaining tag name as a strict SemVer 2.0.0 version, resolving annotated tags to their target commits. When multiple matching tags point to the same commit, `tagver` selects the highest version.
+2. **SemVer parsing** — strips the tag prefix and parses each remaining tag name as a strict SemVer 2.0.0 version, resolving annotated tags to their target commits. When multiple matching tags point to the same commit, `tagver` selects the highest `major.minor.patch` version; pre-release precedence is not compared, so tags sharing the same `major.minor.patch` resolve by Git reference order.
 3. **First-parent traversal** — starts at `HEAD` and walks backwards following only the first parent of each commit until it reaches a tagged commit or the root commit.
 4. **Height calculation** — counts the commits stepped from `HEAD` to that base commit.
 5. **Version synthesis** — turns the base tag (or `0.0.0` if no tag was found), commit height, and runtime configuration into the final SemVer string.
@@ -47,4 +47,4 @@ Incrementing past a stable tag ensures commits added after `1.0.0` never reuse `
 - **Ignore height:** Zeroes the height used during version synthesis so commits past a tag stay at the base tag version. The reported `height` and `is_from_tag` fields in JSON output and `CalculationResult` still reflect the true walked commit distance.
 - **Build metadata:** On an exact tag (`height == 0`), tag build metadata and configured build metadata merge as `<tag-meta>.<config-meta>`. On commits past a tag (`height > 0`), tag build metadata is dropped and only configured build metadata is appended.
 
-To try Tagver hands-on, start with [Getting started](getting-started.md). For exact CLI flags, environment variables, and Rust API signatures, see [Command line](command-line.md), [Configuration](config.md), and [Rust library](rust-library.md).
+To try Tagver hands-on, start with [Getting started](getting-started.md). For exact CLI flags, environment variables, and Rust API signatures, see [Command line](usage.md), [Configuration](config.md), and [Rust library](rust-library.md).

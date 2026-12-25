@@ -1,3 +1,4 @@
+# Recorded from a release-tag checkout (e.g. `0.1.8`) so `tagver --version` shows the released version.
 Require tagver
 
 Set Shell "bash"

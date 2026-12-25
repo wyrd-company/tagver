@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command as ProcessCommand;
+use std::str::FromStr;
 
 use clap::{CommandFactory, Parser};
 use tagver::{Config, Verbosity, VersionPart};
@@ -41,11 +42,7 @@ const JSON_FIELDS: &[(&str, &str, &str)] = &[
         "string[]",
         "Ordered pre-release identifiers (empty array for RTM versions).",
     ),
-    (
-        "version",
-        "string",
-        "Full calculated SemVer 2.0.0 string.",
-    ),
+    ("version", "string", "Full calculated SemVer 2.0.0 string."),
 ];
 
 fn repo_root() -> PathBuf {
@@ -64,7 +61,7 @@ fn read_text_lf(path: &Path) -> String {
 
 fn generated_pages() -> Vec<(&'static str, String)> {
     vec![
-        ("command-line.md", generate_command_line()),
+        ("usage.md", generate_command_line()),
         ("config.md", generate_configuration()),
         (
             "github-action-reference.md",
@@ -201,11 +198,16 @@ fn generate_command_line() -> String {
         .unwrap();
     }
     writeln!(out).unwrap();
+    writeln!(
+        out,
+        "Unparseable `-m` / `--minimum-major-minor` values are silently ignored rather than exiting with an error (preserving any valid `TAGVER_MINIMUMMAJORMINOR` value). Passing empty strings to `-p \"\"` or `-b \"\"` is not ignored and can produce invalid SemVer output. See [Configuration](config.md) for how each flag and environment variable parses edge values.\n"
+    )
+    .unwrap();
 
     writeln!(out, "## JSON output\n").unwrap();
     writeln!(
         out,
-        "Passing `--format json` prints a pretty-printed JSON object to standard output with alphabetically ordered keys.\n"
+        "Passing `--format json` prints a pretty-printed JSON object to standard output with alphabetically ordered keys. Tracing logs share standard output (including `WARN` lines emitted at the default `normal` verbosity, such as shallow-clone warnings), so scripts parsing JSON output should pass `-v quiet`.\n"
     )
     .unwrap();
     writeln!(out, "| Field | Type | Description |").unwrap();
@@ -312,6 +314,24 @@ fn generate_configuration() -> String {
     cmd.build();
     let defaults = Config::default();
 
+    // Assert accepted values documented in ENV_OPTION_SPECS agree with the live parsers.
+    for val in ["major", "minor", "patch", "MAJOR"] {
+        assert!(
+            VersionPart::from_str(val).is_ok(),
+            "VersionPart parser rejected documented value `{val}`"
+        );
+    }
+    assert!(VersionPart::from_str("invalid-part").is_err());
+    for val in [
+        "quiet", "normal", "verbose", "info", "debug", "trace", "DEBUG",
+    ] {
+        assert!(
+            Verbosity::from_str(val).is_ok(),
+            "Verbosity parser rejected documented value `{val}`"
+        );
+    }
+    assert!(Verbosity::from_str("invalid-verbosity").is_err());
+
     let mut out = String::new();
     writeln!(out, "---").unwrap();
     writeln!(out, "product: tagver").unwrap();
@@ -343,7 +363,7 @@ fn generate_configuration() -> String {
     .unwrap();
     writeln!(
         out,
-        "3. **Command-line flags** passed to `tagver` (see [Command line](command-line.md)).\n"
+        "3. **Command-line flags** passed to `tagver` (see [Command line](usage.md)).\n"
     )
     .unwrap();
     writeln!(
@@ -356,10 +376,10 @@ fn generate_configuration() -> String {
     writeln!(out, "## Environment variables and flags\n").unwrap();
     writeln!(
         out,
-        "| Environment variable | CLI flag | Default | Accepted values | Notes |"
+        "| Environment variable | CLI flag | Default | Accepted values | Environment variable behavior | CLI flag behavior |"
     )
     .unwrap();
-    writeln!(out, "| --- | --- | --- | --- | --- |").unwrap();
+    writeln!(out, "| --- | --- | --- | --- | --- | --- |").unwrap();
     for spec in ENV_OPTION_SPECS {
         let arg = cmd
             .get_arguments()
@@ -375,12 +395,13 @@ fn generate_configuration() -> String {
         let default = effective_default_for_option(spec.cli_long, arg, &defaults);
         writeln!(
             out,
-            "| `{}` | {} | {} | {} | {} |",
+            "| `{}` | {} | {} | {} | {} | {} |",
             spec.env_var,
             flags.join(", "),
             default,
             table_cell(spec.accepted_values),
-            table_cell(spec.empty_behavior),
+            table_cell(spec.env_behavior),
+            table_cell(spec.flag_behavior),
         )
         .unwrap();
     }
@@ -451,6 +472,8 @@ struct ActionMeta {
     using: String,
     inputs: Vec<ActionInput>,
     outputs: Vec<ActionOutput>,
+    platforms: Vec<(String, String)>,
+    required_tools: Vec<String>,
 }
 
 struct ActionInput {
@@ -475,10 +498,12 @@ fn parse_action_yml() -> ActionMeta {
         .get_str("description")
         .expect("action.yml description")
         .to_owned();
-    let using = root
+    let runs = root
         .get("runs")
         .and_then(YamlValue::as_map)
-        .and_then(|m| m.get_str("using"))
+        .expect("action.yml runs mapping");
+    let using = runs
+        .get_str("using")
         .expect("action.yml runs.using")
         .to_owned();
 
@@ -506,12 +531,94 @@ fn parse_action_yml() -> ActionMeta {
         }
     }
 
+    // Derive platform -> archive asset pairs directly from the Install TagVer step in action.yml.
+    let steps = runs
+        .get("steps")
+        .and_then(YamlValue::as_seq)
+        .expect("action.yml runs.steps");
+    let mut combined_run = String::new();
+    let mut shells = BTreeSet::new();
+    for step in steps {
+        if let Some(sm) = step.as_map() {
+            if let Some(sh) = sm.get_str("shell") {
+                shells.insert(sh.to_owned());
+            }
+            if let Some(r) = sm.get_str("run") {
+                combined_run.push_str(r);
+                combined_run.push('\n');
+            }
+        }
+    }
+
+    let mut platforms = Vec::new();
+    let run_lines: Vec<&str> = combined_run.lines().collect();
+    for (idx, line) in run_lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("ASSET_NAME=\"") {
+            if let Some(asset) = rest.strip_suffix('"') {
+                let cond = if idx > 0 {
+                    run_lines[idx - 1].trim()
+                } else {
+                    ""
+                };
+                let label = format_platform_label(cond, asset);
+                platforms.push((label, asset.to_owned()));
+            }
+        }
+    }
+    assert!(
+        !platforms.is_empty(),
+        "failed to derive platform archive table from action.yml"
+    );
+
+    let mut required_tools = Vec::new();
+    if shells.contains("bash") {
+        required_tools.push("`bash`".to_owned());
+    }
+    if combined_run.contains("curl ") {
+        required_tools.push("`curl`".to_owned());
+    }
+    if combined_run.contains("tar ") || combined_run.contains("tar.exe") {
+        required_tools.push("`tar` (System32 `tar.exe` on Windows)".to_owned());
+    }
+    if combined_run.contains("python3 ") {
+        required_tools.push("`python3` (parses `--format json` outputs)".to_owned());
+    }
+
     ActionMeta {
         name,
         description,
         using,
         inputs,
         outputs,
+        platforms,
+        required_tools,
+    }
+}
+
+fn format_platform_label(cond: &str, asset: &str) -> String {
+    let os = if cond.contains("\"linux\"") {
+        "Linux"
+    } else if cond.contains("\"macos\"") {
+        "macOS"
+    } else if cond.contains("\"windows\"") {
+        "Windows"
+    } else {
+        asset
+    };
+    let arch = if cond.contains("\"x86_64\"") {
+        "x86_64"
+    } else if cond.contains("\"aarch64\"") {
+        "arm64 (`aarch64`)"
+    } else if cond.contains("\"arm64\"") {
+        "arm64"
+    } else {
+        ""
+    };
+    if arch.is_empty() {
+        os.to_owned()
+    } else {
+        format!("{os} {arch}")
     }
 }
 
@@ -539,17 +646,14 @@ fn generate_github_action_reference() -> String {
     .unwrap();
     writeln!(out, "| Platform | Archive asset |").unwrap();
     writeln!(out, "| --- | --- |").unwrap();
-    writeln!(out, "| Linux x86_64 | `tagver-linux-x86_64.tar.gz` |").unwrap();
+    for (platform, asset) in &meta.platforms {
+        writeln!(out, "| {platform} | `{asset}` |").unwrap();
+    }
+    writeln!(out).unwrap();
     writeln!(
         out,
-        "| Linux arm64 (`aarch64`) | `tagver-linux-arm64.tar.gz` |"
-    )
-    .unwrap();
-    writeln!(out, "| macOS arm64 | `tagver-macos-arm64.tar.gz` |").unwrap();
-    writeln!(out, "| Windows x86_64 | `tagver-windows-x86_64.zip` |\n").unwrap();
-    writeln!(
-        out,
-        "Runners must provide `bash`, `curl`, `tar` (System32 `tar.exe` on Windows), and `python3` (used to parse JSON outputs). Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag.\n"
+        "Runners must provide {}. Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag and does not print a shallow-repository warning before JSON output.\n",
+        meta.required_tools.join(", ")
     )
     .unwrap();
 
@@ -594,8 +698,10 @@ fn generate_github_action_reference() -> String {
 
 struct RustItem {
     kind: &'static str,
+    name: String,
     signature: String,
-    doc: String,
+    summary: String,
+    sections: Vec<(String, String)>,
 }
 
 #[derive(Clone)]
@@ -613,6 +719,7 @@ fn generate_rust_library() -> String {
     let mut modules = Vec::new();
     let mut reexports = Vec::new();
     let mut top_items = Vec::new();
+    let mut top_traits = Vec::new();
 
     for line in lib_src.lines() {
         let trimmed = line.trim();
@@ -626,7 +733,7 @@ fn generate_rust_library() -> String {
             }
         }
     }
-    extract_public_items(&lib_src, &mut top_items);
+    extract_public_items(&lib_src, &mut top_items, &mut top_traits);
     top_items.retain(|item| item.kind != "mod" && item.kind != "use");
 
     let mut out = String::new();
@@ -651,6 +758,10 @@ fn generate_rust_library() -> String {
     if !top_items.is_empty() {
         writeln!(out, "### Public items\n").unwrap();
         write_items_table(&mut out, &top_items);
+        write_item_details(&mut out, &top_items);
+    }
+    if !top_traits.is_empty() {
+        write_traits_section(&mut out, &top_traits);
     }
 
     for module in &modules {
@@ -658,7 +769,8 @@ fn generate_rust_library() -> String {
         let source = read_text_lf(&path);
         let mod_doc = extract_module_doc(&source);
         let mut items = Vec::new();
-        extract_public_items(&source, &mut items);
+        let mut traits = Vec::new();
+        extract_public_items(&source, &mut items, &mut traits);
 
         writeln!(out, "## `tagver::{module}`\n").unwrap();
         if !mod_doc.is_empty() {
@@ -666,6 +778,10 @@ fn generate_rust_library() -> String {
         }
         if !items.is_empty() {
             write_items_table(&mut out, &items);
+            write_item_details(&mut out, &items);
+        }
+        if !traits.is_empty() {
+            write_traits_section(&mut out, &traits);
         }
     }
 
@@ -677,8 +793,31 @@ fn write_items_table(out: &mut String, items: &[RustItem]) {
     writeln!(out, "| --- | --- | --- |").unwrap();
     for item in items {
         let sig = table_cell(&format!("`{}`", item.signature));
-        let doc = table_cell(&item.doc);
+        let doc = table_cell(&item.summary);
         writeln!(out, "| {} | {sig} | {doc} |", item.kind).unwrap();
+    }
+    writeln!(out).unwrap();
+}
+
+fn write_item_details(out: &mut String, items: &[RustItem]) {
+    for item in items {
+        if item.sections.is_empty() {
+            continue;
+        }
+        writeln!(out, "### `{}`\n", item.name).unwrap();
+        for (heading, body) in &item.sections {
+            writeln!(out, "#### {heading}\n").unwrap();
+            writeln!(out, "{body}\n").unwrap();
+        }
+    }
+}
+
+fn write_traits_section(out: &mut String, traits: &[(String, String)]) {
+    writeln!(out, "### Trait implementations\n").unwrap();
+    writeln!(out, "| Type | Trait |").unwrap();
+    writeln!(out, "| --- | --- |").unwrap();
+    for (ty, tr) in traits {
+        writeln!(out, "| `{ty}` | `{tr}` |").unwrap();
     }
     writeln!(out).unwrap();
 }
@@ -693,7 +832,6 @@ fn extract_module_doc(source: &str) -> String {
                 break;
             }
             if text.starts_with('#') {
-                // Skip top-level crate title heading inside //!
                 continue;
             }
             if text.is_empty() {
@@ -716,12 +854,13 @@ fn extract_module_doc(source: &str) -> String {
     blocks.join("\n\n")
 }
 
-fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
+fn extract_public_items(source: &str, out: &mut Vec<RustItem>, traits: &mut Vec<(String, String)>) {
     let lines: Vec<&str> = source.lines().collect();
     let mut i = 0usize;
     let mut brace_depth = 0i32;
     let mut container: Option<(ContainerKind, i32)> = None;
     let mut doc_lines: Vec<String> = Vec::new();
+    let mut pending_derives: Vec<String> = Vec::new();
     let mut error_attr: Option<String> = None;
 
     while i < lines.len() {
@@ -739,8 +878,20 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
         }
 
         if let Some(rest) = trimmed.strip_prefix("///") {
-            let text = rest.strip_prefix(' ').unwrap_or(rest).trim();
+            let text = rest.strip_prefix(' ').unwrap_or(rest);
             doc_lines.push(text.to_owned());
+            i += 1;
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("#[derive(") {
+            if let Some(inner) = rest.strip_suffix(")]") {
+                for part in inner.split(',') {
+                    let t = part.trim();
+                    if !t.is_empty() {
+                        pending_derives.push(t.to_owned());
+                    }
+                }
+            }
             i += 1;
             continue;
         }
@@ -758,6 +909,7 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
         if trimmed.is_empty() || trimmed.starts_with("//") {
             if trimmed.is_empty() {
                 doc_lines.clear();
+                pending_derives.clear();
                 error_attr = None;
             }
             i += 1;
@@ -767,6 +919,7 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
         if brace_depth == 0 {
             if trimmed.starts_with("impl ") || trimmed.starts_with("impl<") {
                 doc_lines.clear();
+                pending_derives.clear();
                 error_attr = None;
                 let mut sig_parts = vec![trimmed.to_owned()];
                 let mut j = i;
@@ -776,12 +929,20 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                 }
                 let header = sig_parts.join(" ");
                 let before_brace = header.split('{').next().unwrap_or(&header).trim();
-                let is_trait_impl = before_brace.contains(" for ");
-                if !is_trait_impl {
-                    let after_impl = before_brace.strip_prefix("impl").unwrap_or("").trim();
-                    let after_generics = strip_leading_generics(after_impl)
-                        .unwrap_or(after_impl)
-                        .trim();
+                let after_impl = before_brace.strip_prefix("impl").unwrap_or("").trim();
+                let after_generics = strip_leading_generics(after_impl)
+                    .unwrap_or(after_impl)
+                    .trim();
+                if let Some((tr, ty_rest)) = after_generics.split_once(" for ") {
+                    let ty = ty_rest
+                        .split(" where ")
+                        .next()
+                        .unwrap_or(ty_rest)
+                        .trim()
+                        .to_owned();
+                    let tr_clean = tr.trim().to_owned();
+                    traits.push((ty, tr_clean));
+                } else {
                     let ty = after_generics
                         .split(" where ")
                         .next()
@@ -798,8 +959,9 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
             }
 
             if trimmed.starts_with("pub ") && !trimmed.starts_with("pub(") {
-                let doc = first_paragraph(&doc_lines);
+                let (summary, sections) = parse_doc_sections(&doc_lines);
                 doc_lines.clear();
+                let derives = std::mem::take(&mut pending_derives);
                 error_attr = None;
                 let mut sig_parts = vec![trimmed.to_owned()];
                 let mut j = i;
@@ -811,10 +973,17 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                 let (kind, name, clean_sig) = parse_pub_signature(&full_sig, None);
                 if let Some(kind) = kind {
                     if kind != "mod" && kind != "use" {
+                        if matches!(kind, "struct" | "enum") {
+                            for tr in derives {
+                                traits.push((name.clone(), tr));
+                            }
+                        }
                         out.push(RustItem {
                             kind,
+                            name: name.clone(),
                             signature: clean_sig,
-                            doc,
+                            summary,
+                            sections,
                         });
                     }
                     if kind == "struct" && full_sig.contains('{') {
@@ -834,8 +1003,9 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                 match ckind {
                     ContainerKind::Struct(st) => {
                         if trimmed.starts_with("pub ") && !trimmed.starts_with("pub(") {
-                            let doc = first_paragraph(&doc_lines);
+                            let (summary, _) = parse_doc_sections(&doc_lines);
                             doc_lines.clear();
+                            pending_derives.clear();
                             error_attr = None;
                             let field = trimmed
                                 .strip_prefix("pub ")
@@ -844,8 +1014,10 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                                 .trim();
                             out.push(RustItem {
                                 kind: "field",
+                                name: format!("{st}.{field}"),
                                 signature: format!("{st}.{field}"),
-                                doc,
+                                summary,
+                                sections: Vec::new(),
                             });
                             brace_depth += count_braces(raw);
                             i += 1;
@@ -854,21 +1026,24 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                     }
                     ContainerKind::Enum(en) => {
                         if !trimmed.starts_with('}') {
-                            let mut doc = first_paragraph(&doc_lines);
-                            if doc.is_empty() {
+                            let (mut summary, _) = parse_doc_sections(&doc_lines);
+                            if summary.is_empty() {
                                 if let Some(msg) = error_attr.take() {
-                                    doc = format!("Error display: `{msg}`.");
+                                    summary = format!("Error display: `{msg}`.");
                                 }
                             } else {
                                 error_attr = None;
                             }
                             doc_lines.clear();
+                            pending_derives.clear();
                             let variant =
                                 trimmed.trim_end_matches(',').trim().replace("#[from] ", "");
                             out.push(RustItem {
                                 kind: "variant",
+                                name: format!("{en}::{variant}"),
                                 signature: format!("{en}::{variant}"),
-                                doc,
+                                summary,
+                                sections: Vec::new(),
                             });
                             brace_depth += count_braces(raw);
                             i += 1;
@@ -877,8 +1052,9 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                     }
                     ContainerKind::Impl(ty) => {
                         if trimmed.starts_with("pub fn ") {
-                            let doc = first_paragraph(&doc_lines);
+                            let (summary, sections) = parse_doc_sections(&doc_lines);
                             doc_lines.clear();
+                            pending_derives.clear();
                             error_attr = None;
                             let mut sig_parts = vec![trimmed.to_owned()];
                             let mut j = i;
@@ -888,13 +1064,15 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                                 sig_parts.push(lines[j].trim().to_owned());
                             }
                             let full_sig = sig_parts.join(" ");
-                            let (kind, _, clean_sig) =
+                            let (kind, method_name, clean_sig) =
                                 parse_pub_signature(&full_sig, Some(ty.as_str()));
                             if let Some(kind) = kind {
                                 out.push(RustItem {
                                     kind,
+                                    name: format!("{ty}::{method_name}"),
                                     signature: clean_sig,
-                                    doc,
+                                    summary,
+                                    sections,
                                 });
                             }
                             for line in &lines[i..=j] {
@@ -909,10 +1087,130 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
         }
 
         doc_lines.clear();
+        pending_derives.clear();
         error_attr = None;
         brace_depth += count_braces(raw);
         i += 1;
     }
+}
+
+fn parse_doc_sections(lines: &[String]) -> (String, Vec<(String, String)>) {
+    let mut summary_lines: Vec<String> = Vec::new();
+    let mut sections: Vec<(String, Vec<String>)> = Vec::new();
+    let mut current_section: Option<(String, Vec<String>)> = None;
+    let mut in_fence = false;
+    let mut saw_summary_break = false;
+
+    for raw in lines {
+        let trimmed = raw.trim();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+        }
+        if !in_fence {
+            if let Some(heading) = trimmed.strip_prefix("# ") {
+                if let Some(sec) = current_section.take() {
+                    sections.push(sec);
+                }
+                current_section = Some((heading.trim().to_owned(), Vec::new()));
+                continue;
+            }
+        }
+        if let Some((_, ref mut buf)) = current_section {
+            buf.push(raw.clone());
+        } else if !saw_summary_break {
+            if trimmed.is_empty() {
+                if !summary_lines.is_empty() {
+                    saw_summary_break = true;
+                }
+            } else if trimmed.starts_with("```") {
+                saw_summary_break = true;
+            } else {
+                summary_lines.push(trimmed.to_owned());
+            }
+        }
+    }
+    if let Some(sec) = current_section {
+        sections.push(sec);
+    }
+
+    let summary = clean_rustdoc(&summary_lines.join(" "));
+    let formatted_sections = sections
+        .into_iter()
+        .filter_map(|(heading, body_lines)| {
+            let rendered = format_doc_section_body(&body_lines);
+            if rendered.is_empty() {
+                None
+            } else {
+                Some((heading, rendered))
+            }
+        })
+        .collect();
+
+    (summary, formatted_sections)
+}
+
+fn format_doc_section_body(lines: &[String]) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut para: Vec<String> = Vec::new();
+    let mut list_items: Vec<String> = Vec::new();
+    let mut fence_buf: Option<Vec<String>> = None;
+
+    let flush_para = |para: &mut Vec<String>, blocks: &mut Vec<String>| {
+        if !para.is_empty() {
+            blocks.push(clean_rustdoc(&para.join(" ")));
+            para.clear();
+        }
+    };
+    let flush_list = |list_items: &mut Vec<String>, blocks: &mut Vec<String>| {
+        if !list_items.is_empty() {
+            blocks.push(list_items.join("\n"));
+            list_items.clear();
+        }
+    };
+
+    for raw in lines {
+        let trimmed = raw.trim();
+        if let Some(ref mut code) = fence_buf {
+            if trimmed.starts_with("```") {
+                code.push("```".to_owned());
+                blocks.push(code.join("\n"));
+                fence_buf = None;
+            } else if raw.starts_with("# ") || raw == "#" {
+                // Omit hidden rustdoc setup lines (`# Ok::<...>(())`)
+            } else {
+                code.push(raw.clone());
+            }
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("```") {
+            flush_para(&mut para, &mut blocks);
+            flush_list(&mut list_items, &mut blocks);
+            let lang = rest.split(',').next().unwrap_or("rust").trim();
+            let lang = if lang.is_empty() { "rust" } else { lang };
+            fence_buf = Some(vec![format!("```{lang}")]);
+            continue;
+        }
+        if trimmed.is_empty() {
+            flush_para(&mut para, &mut blocks);
+            flush_list(&mut list_items, &mut blocks);
+            continue;
+        }
+        if let Some(item) = trimmed.strip_prefix("- ") {
+            flush_para(&mut para, &mut blocks);
+            list_items.push(format!("- {}", clean_rustdoc(item)));
+        } else {
+            flush_list(&mut list_items, &mut blocks);
+            para.push(trimmed.to_owned());
+        }
+    }
+    flush_para(&mut para, &mut blocks);
+    flush_list(&mut list_items, &mut blocks);
+    if let Some(mut code) = fence_buf {
+        code.push("```".to_owned());
+        blocks.push(code.join("\n"));
+    }
+
+    blocks.join("\n\n")
 }
 
 fn compact_sig(s: &str) -> String {
@@ -1029,23 +1327,6 @@ fn parse_pub_signature(
     (Some(kind), name, display_sig)
 }
 
-fn first_paragraph(lines: &[String]) -> String {
-    let mut current: Vec<&str> = Vec::new();
-    for line in lines {
-        if line.is_empty() {
-            if !current.is_empty() {
-                break;
-            }
-            continue;
-        }
-        if line.starts_with('#') || line.starts_with("```") {
-            break;
-        }
-        current.push(line.as_str());
-    }
-    clean_rustdoc(&current.join(" "))
-}
-
 fn clean_rustdoc(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let bytes = text.as_bytes();
@@ -1057,7 +1338,6 @@ fn clean_rustdoc(text: &str) -> String {
                 out.push_str(&text[i + 2..i + 2 + close]);
                 out.push('`');
                 i = i + 2 + close + 2;
-                // Skip optional explicit rustdoc link target `(...)`
                 if text.as_bytes().get(i) == Some(&b'(') {
                     if let Some(end_paren) = text[i + 1..].find(')') {
                         i = i + 1 + end_paren + 1;
@@ -1242,7 +1522,6 @@ fn parse_yaml_seq(
                 items.push(YamlValue::Scalar(String::new()));
             }
         } else if let Some((k, v)) = split_yaml_key_val(after_dash) {
-            // Inline mapping entry inside a sequence item: `- key: val`
             let item_indent = seq_indent + 2;
             let mut map = YamlMap::default();
             *idx += 1;
@@ -1631,9 +1910,117 @@ fn scan_links_in_text(
                     }
                 }
             }
+            // HTML tags (`<a href="...">`, `<img src="...">`, etc.) and autolinks (`<https://...>`)
+            if bytes[i] == b'<' {
+                if let Some(close_angle) = cleaned[i + 1..].find('>') {
+                    let tag_inner = &cleaned[i + 1..i + 1 + close_angle];
+                    let trimmed_inner = tag_inner.trim();
+                    if trimmed_inner.starts_with("http://") || trimmed_inner.starts_with("https://")
+                    {
+                        if rendered_only {
+                            out.rendered_links.push(trimmed_inner.to_owned());
+                        } else {
+                            out.all_targets.push(trimmed_inner.to_owned());
+                        }
+                        i = i + 1 + close_angle + 1;
+                        continue;
+                    }
+                    let tag_name = trimmed_inner
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    for (attr, val) in extract_html_attrs(trimmed_inner) {
+                        if attr == "href" || attr == "src" {
+                            if rendered_only {
+                                if tag_name == "img" && attr == "src" {
+                                    out.rendered_images.push(val);
+                                } else if tag_name == "a" && attr == "href" {
+                                    out.rendered_links.push(val);
+                                }
+                            } else {
+                                out.all_targets.push(val);
+                            }
+                        }
+                    }
+                    i = i + 1 + close_angle + 1;
+                    continue;
+                }
+            }
+            // Bare URLs (`https://...` or `http://...`)
+            if bytes[i] == b'h'
+                && (cleaned[i..].starts_with("https://") || cleaned[i..].starts_with("http://"))
+            {
+                let end = cleaned[i..]
+                    .find(|c: char| c.is_whitespace() || matches!(c, ')' | '>' | '"' | '\''))
+                    .map(|off| i + off)
+                    .unwrap_or(cleaned.len());
+                let url = cleaned[i..end].trim_end_matches(['.', ',', ';', ':', '!', '?']);
+                if !url.is_empty() {
+                    if rendered_only {
+                        out.rendered_links.push(url.to_owned());
+                    } else {
+                        out.all_targets.push(url.to_owned());
+                    }
+                }
+                i = end;
+                continue;
+            }
             i += 1;
         }
     }
+}
+
+fn extract_html_attrs(tag_inner: &str) -> Vec<(String, String)> {
+    let mut attrs = Vec::new();
+    let bytes = tag_inner.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let name_start = i;
+        while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-') {
+            i += 1;
+        }
+        let name = tag_inner[name_start..i].to_ascii_lowercase();
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i < bytes.len() && bytes[i] == b'=' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i < bytes.len() && (bytes[i] == b'"' || bytes[i] == b'\'') {
+                let quote = bytes[i];
+                i += 1;
+                let val_start = i;
+                while i < bytes.len() && bytes[i] != quote {
+                    i += 1;
+                }
+                let val = tag_inner[val_start..i].trim().to_owned();
+                if i < bytes.len() {
+                    i += 1;
+                }
+                if !name.is_empty() && !val.is_empty() {
+                    attrs.push((name, val));
+                }
+            } else {
+                let val_start = i;
+                while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                let val = tag_inner[val_start..i].trim().to_owned();
+                if !name.is_empty() && !val.is_empty() {
+                    attrs.push((name, val));
+                }
+            }
+        } else if i == name_start {
+            i += 1;
+        }
+    }
+    attrs
 }
 
 fn strip_inline_code(line: &str) -> String {
@@ -1749,31 +2136,39 @@ fn is_design_document_url(target: &str) -> bool {
     let lower = target.to_ascii_lowercase();
     let without_frag = lower.split('#').next().unwrap_or(&lower);
     let without_query = without_frag.split('?').next().unwrap_or(without_frag);
+    let trimmed_slash = without_query.trim_end_matches('/');
 
-    if let Some(pos) = without_query.find("/docs/") {
-        let after = &without_query[pos + "/docs/".len()..];
-        let is_own_repo = (!without_query.starts_with("http://")
-            && !without_query.starts_with("https://"))
-            || without_query.contains("wyrd-company/tagver/");
+    let is_own_repo = (!trimmed_slash.starts_with("http://")
+        && !trimmed_slash.starts_with("https://"))
+        || trimmed_slash.contains("wyrd-company/tagver/");
+
+    if is_own_repo && trimmed_slash.ends_with("/docs") {
+        return true;
+    }
+    if let Some(pos) = trimmed_slash.find("/docs/") {
+        let after = &trimmed_slash[pos + "/docs/".len()..];
         if is_own_repo && !after.starts_with("user/") && after != "user" {
             return true;
         }
     }
-    if let Some(after) = without_query.strip_prefix("docs/") {
+    if trimmed_slash == "docs" {
+        return true;
+    }
+    if let Some(after) = trimmed_slash.strip_prefix("docs/") {
         if !after.starts_with("user/") && after != "user" {
             return true;
         }
     }
-    if without_query.ends_with("design.md") && !without_query.starts_with("http") {
+    if trimmed_slash.ends_with("design.md") && !trimmed_slash.starts_with("http") {
         return true;
     }
-    let is_source_host = without_query.starts_with("https://github.com/")
-        || without_query.starts_with("http://github.com/")
-        || without_query.starts_with("https://raw.githubusercontent.com/")
-        || without_query.starts_with("https://gitlab.com/")
-        || without_query.starts_with("https://bitbucket.org/");
+    let is_source_host = trimmed_slash.starts_with("https://github.com/")
+        || trimmed_slash.starts_with("http://github.com/")
+        || trimmed_slash.starts_with("https://raw.githubusercontent.com/")
+        || trimmed_slash.starts_with("https://gitlab.com/")
+        || trimmed_slash.starts_with("https://bitbucket.org/");
     if is_source_host {
-        if without_query.ends_with("/design.md") {
+        if trimmed_slash.ends_with("/design.md") || trimmed_slash.ends_with("/docs") {
             return true;
         }
         for segment in [
@@ -1801,7 +2196,7 @@ fn is_design_document_url(target: &str) -> bool {
             "/docs/rfc",
             "/docs/research-report.md",
         ] {
-            if without_query.ends_with(segment) || without_query.contains(&format!("{segment}/")) {
+            if trimmed_slash.ends_with(segment) || trimmed_slash.contains(&format!("{segment}/")) {
                 return true;
             }
         }
@@ -1863,7 +2258,6 @@ fn split_shell_words(line: &str) -> Vec<String> {
 
 fn validate_tagver_cli_line(line: &str) -> Result<(), String> {
     let tokens = split_shell_words(line);
-    // Skip leading VAR=VALUE assignments.
     let start = tokens
         .iter()
         .position(|t| !t.contains('='))
@@ -2339,7 +2733,6 @@ fn published_examples_are_valid() {
                 }
             }
         }
-        // Verify every `steps.tagver.outputs.<name>` referenced exists in action.yml.
         let mut search = text.as_str();
         while let Some(pos) = search.find("steps.tagver.outputs.") {
             let after = &search[pos + "steps.tagver.outputs.".len()..];
@@ -2355,7 +2748,6 @@ fn published_examples_are_valid() {
         }
     }
 
-    // Embedded YAML workflow blocks in github-action.md must match the downloadable examples verbatim.
     let ga_md = read_text_lf(&dir.join("github-action.md"));
     let yaml_blocks = extract_fenced_blocks(&ga_md, "yaml");
     assert_eq!(
@@ -2374,7 +2766,6 @@ fn published_examples_are_valid() {
         "second workflow block in github-action.md drifted from examples/tagver-release-workflow.yml"
     );
 
-    // Run the downloadable synthetic Git history script against the built tagver binary.
     let demo_script = examples.join("tagver-demo-history.sh");
     assert!(
         demo_script.is_file(),
@@ -2417,9 +2808,8 @@ fn published_examples_are_valid() {
         "expected 1.3.0-alpha.0.1 in demo output"
     );
 
-    // Every `tagver ...` invocation in published shell blocks (excluding generated usage synopses) must parse with Clap.
     for page in markdown_pages(&dir) {
-        if page.file_name().and_then(|n| n.to_str()) == Some("command-line.md") {
+        if page.file_name().and_then(|n| n.to_str()) == Some("usage.md") {
             continue;
         }
         let md = read_text_lf(&page);
@@ -2454,73 +2844,77 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
     let howto_blocks = extract_fenced_blocks(&howto_md, "rust");
     assert_eq!(
         howto_blocks.len(),
-        2,
-        "expected two Rust snippets in embed-version-in-rust.md"
+        3,
+        "expected three Rust snippets (build.rs, src/main.rs, custom config helper) in embed-version-in-rust.md"
     );
 
     let tmp = tempfile::tempdir().expect("tempdir");
     let demo_repo = tmp.path().join("tagver-demo");
-    let consumer = tmp.path().join("tagver-consumer");
+    let tutorial_crate = tmp.path().join("tagver-consumer");
+    let embed_crate = tmp.path().join("tagver-embed");
     fs::create_dir_all(&demo_repo).unwrap();
-    fs::create_dir_all(consumer.join("src")).unwrap();
+    fs::create_dir_all(tutorial_crate.join("src")).unwrap();
+    fs::create_dir_all(embed_crate.join("src")).unwrap();
 
-    let git = |args: &[&str]| {
+    let git = |repo_dir: &Path, args: &[&str]| {
         let status = ProcessCommand::new("git")
             .args(args)
-            .current_dir(&demo_repo)
+            .current_dir(repo_dir)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_SYSTEM", "/dev/null")
             .status()
             .expect("run git");
         assert!(status.success(), "git {args:?}");
     };
-    git(&["init", "-q"]);
-    git(&["config", "user.name", "Demo Author"]);
-    git(&["config", "user.email", "demo@example.com"]);
+    git(&demo_repo, &["init", "-q"]);
+    git(&demo_repo, &["config", "user.name", "Demo Author"]);
+    git(&demo_repo, &["config", "user.email", "demo@example.com"]);
     fs::write(demo_repo.join("README.md"), "# demo\n").unwrap();
-    git(&["add", "README.md"]);
-    git(&["commit", "-q", "-m", "Initial commit"]);
-    git(&["tag", "1.2.3"]);
+    git(&demo_repo, &["add", "README.md"]);
+    git(&demo_repo, &["commit", "-q", "-m", "Initial commit"]);
+    git(&demo_repo, &["tag", "1.2.3"]);
     fs::write(demo_repo.join("app.txt"), "hello\n").unwrap();
-    git(&["add", "app.txt"]);
-    git(&["commit", "-q", "-m", "Add app file"]);
+    git(&demo_repo, &["add", "app.txt"]);
+    git(&demo_repo, &["commit", "-q", "-m", "Add app file"]);
 
     let core_path = repo_root()
         .join("crates/core")
         .to_string_lossy()
         .replace('\\', "/");
     let quoted_path = serde_json::to_string(&core_path).expect("quote core crate path");
-    let cargo_toml = format!(
+    let target_dir = repo_root().join("target/user-docs-consumer");
+
+    // 1. Run rust-library-tutorial.md snippet and invoke custom Config helper from embed-version-in-rust.md.
+    let tutorial_toml = format!(
         "[package]\nname = \"tagver-consumer\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\ntagver = {{ path = {quoted_path} }}\n"
     );
-    fs::write(consumer.join("Cargo.toml"), cargo_toml).unwrap();
-    fs::copy(repo_root().join("Cargo.lock"), consumer.join("Cargo.lock")).unwrap();
+    fs::write(tutorial_crate.join("Cargo.toml"), tutorial_toml).unwrap();
+    fs::copy(
+        repo_root().join("Cargo.lock"),
+        tutorial_crate.join("Cargo.lock"),
+    )
+    .unwrap();
     fs::write(
-        consumer.join("src/main.rs"),
+        tutorial_crate.join("src/custom_config_example.rs"),
+        &howto_blocks[2],
+    )
+    .unwrap();
+    // Append a tiny unit test inside the consumer crate that calls the tutorial main() and custom Config helper.
+    fs::write(
+        tutorial_crate.join("src/main.rs"),
         format!(
-            "mod build_script_example;\nmod custom_config_example;\n\n{}",
+            "mod custom_config_example;\n\n{}\n\n#[cfg(test)]\nmod verify_howto {{\n    #[test]\n    fn custom_config_runs() {{\n        let dir = std::env::var(\"RELEASE_FIXTURE\").unwrap();\n        let res = super::custom_config_example::calculate_release_candidate(std::path::Path::new(&dir)).unwrap();\n        assert_eq!(res.version.to_string(), \"1.1.0-rc.0.1+ci\");\n    }}\n}}\n",
             tutorial_blocks[0]
         ),
     )
     .unwrap();
-    fs::write(
-        consumer.join("src/build_script_example.rs"),
-        format!("#![allow(dead_code)]\n{}", howto_blocks[0]),
-    )
-    .unwrap();
-    fs::write(
-        consumer.join("src/custom_config_example.rs"),
-        format!("#![allow(dead_code)]\n{}", howto_blocks[1]),
-    )
-    .unwrap();
 
-    let target_dir = repo_root().join("target/user-docs-consumer");
     let output = ProcessCommand::new(env!("CARGO"))
         .args([
             "run",
             "--offline",
             "--manifest-path",
-            consumer.join("Cargo.toml").to_str().unwrap(),
+            tutorial_crate.join("Cargo.toml").to_str().unwrap(),
         ])
         .current_dir(&demo_repo)
         .env("CARGO_TARGET_DIR", &target_dir)
@@ -2540,5 +2934,97 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
     assert!(
         stdout.contains("Minor auto-increment: 1.3.0-alpha.0.1"),
         "unexpected tutorial minor output:\n{stdout}"
+    );
+
+    // Execute the custom Config helper from embed-version-in-rust.md against a release- prefixed repo.
+    let release_repo = tmp.path().join("release-demo");
+    fs::create_dir_all(&release_repo).unwrap();
+    git(&release_repo, &["init", "-q"]);
+    git(&release_repo, &["config", "user.name", "Demo Author"]);
+    git(&release_repo, &["config", "user.email", "demo@example.com"]);
+    fs::write(release_repo.join("README.md"), "# service\n").unwrap();
+    git(&release_repo, &["add", "README.md"]);
+    git(&release_repo, &["commit", "-q", "-m", "Initial commit"]);
+    git(&release_repo, &["tag", "release-1.0.0"]);
+    fs::write(release_repo.join("notes.txt"), "v1\n").unwrap();
+    git(&release_repo, &["add", "notes.txt"]);
+    git(&release_repo, &["commit", "-q", "-m", "Add notes"]);
+
+    let helper_test = ProcessCommand::new(env!("CARGO"))
+        .args([
+            "test",
+            "--offline",
+            "--manifest-path",
+            tutorial_crate.join("Cargo.toml").to_str().unwrap(),
+        ])
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .env("RELEASE_FIXTURE", &release_repo)
+        .output()
+        .expect("run custom_config helper test");
+    assert!(
+        helper_test.status.success(),
+        "published custom Config helper failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&helper_test.stdout),
+        String::from_utf8_lossy(&helper_test.stderr)
+    );
+
+    // 2. Build and run embed-version-in-rust.md's exact build.rs + src/main.rs inside its own Git repo,
+    // then add a new tag and verify cargo:rerun-if-changed picks up the new version without cargo clean.
+    git(&embed_crate, &["init", "-q"]);
+    git(&embed_crate, &["config", "user.name", "Demo Author"]);
+    git(&embed_crate, &["config", "user.email", "demo@example.com"]);
+    let embed_toml = format!(
+        "[package]\nname = \"tagver-embed\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[build-dependencies]\ntagver = {{ path = {quoted_path} }}\n"
+    );
+    fs::write(embed_crate.join("Cargo.toml"), embed_toml).unwrap();
+    fs::copy(
+        repo_root().join("Cargo.lock"),
+        embed_crate.join("Cargo.lock"),
+    )
+    .unwrap();
+    fs::write(embed_crate.join("build.rs"), &howto_blocks[0]).unwrap();
+    fs::write(embed_crate.join("src/main.rs"), &howto_blocks[1]).unwrap();
+    git(&embed_crate, &["add", "."]);
+    git(&embed_crate, &["commit", "-q", "-m", "Initial app"]);
+    git(&embed_crate, &["tag", "1.0.0"]);
+
+    let run1 = ProcessCommand::new(env!("CARGO"))
+        .args(["run", "--offline"])
+        .current_dir(&embed_crate)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .expect("run embed crate at 1.0.0");
+    assert!(
+        run1.status.success(),
+        "embed-version-in-rust build.rs failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&run1.stdout),
+        String::from_utf8_lossy(&run1.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&run1.stdout).trim(),
+        "App version: 1.0.0"
+    );
+
+    // Tag a new commit 2.0.0 and confirm build.rs reruns automatically.
+    fs::write(embed_crate.join("README.md"), "v2\n").unwrap();
+    git(&embed_crate, &["add", "README.md"]);
+    git(&embed_crate, &["commit", "-q", "-m", "Release 2.0.0"]);
+    git(&embed_crate, &["tag", "2.0.0"]);
+
+    let run2 = ProcessCommand::new(env!("CARGO"))
+        .args(["run", "--offline"])
+        .current_dir(&embed_crate)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .expect("run embed crate at 2.0.0");
+    assert!(
+        run2.status.success(),
+        "embed-version-in-rust rebuild after tag failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&run2.stdout),
+        String::from_utf8_lossy(&run2.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&run2.stdout).trim(),
+        "App version: 2.0.0"
     );
 }

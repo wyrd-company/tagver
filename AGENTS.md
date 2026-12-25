@@ -35,8 +35,8 @@ It also includes a GitHub action defined in `action.yml` that downloads release 
 - Run CLI locally: `cargo run --bin tagver -- --format json`
 - Run tests: `cargo test --workspace` (or `cargo test --test cli` for integration tests; `cargo test -p tagver-cli user_docs` for published docs compliance)
 - Format & lint: `cargo fmt --all` and `cargo clippy --workspace --all-targets -- -D warnings`
-- Published docs reference: `task docs:generate` regenerates `docs/user/{command-line,config,github-action-reference,rust-library}.md` from the CLI, `action.yml`, and `crates/core/src/*.rs`.
-- Terminal captures: `task demo` runs `vhs` on `docs/demo/*.tape` to regenerate `docs/user/assets/{demo.gif,install.png,configure.gif,github-action.png}`.
+- Published docs reference: `task docs:generate` regenerates `docs/user/{usage,config,github-action-reference,rust-library}.md` from the CLI, `action.yml`, and `crates/core/src/*.rs`.
+- Terminal captures: `task demo` runs `vhs` on `docs/demo/*.tape` to regenerate `docs/user/assets/{demo.gif,install.png,configure.gif,github-action.gif}`.
 - Brand assets: `task brand` writes `docs/user/assets/` from the `DESIGN.md` tokens; `task design:lint` lints `DESIGN.md`. Both need Node and pnpm. Change `DESIGN.md`, not the generated assets.
 
 ## Navigation

@@ -19,7 +19,7 @@ The composite action downloads a prebuilt release archive, extracts `tagver` ont
 | macOS arm64 | `tagver-macos-arm64.tar.gz` |
 | Windows x86_64 | `tagver-windows-x86_64.zip` |
 
-Runners must provide `bash`, `curl`, `tar` (System32 `tar.exe` on Windows), and `python3` (used to parse JSON outputs). Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag.
+Runners must provide `bash`, `curl`, `tar` (System32 `tar.exe` on Windows), `python3` (parses `--format json` outputs). Check out full Git history (`fetch-depth: 0`) so tagver can walk commits back to the nearest tag and does not print a shallow-repository warning before JSON output.
 
 ## Inputs
 

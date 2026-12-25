@@ -35,9 +35,11 @@ tagver [OPTIONS] [WORKING_DIRECTORY]
 | `-h`, `--help` |  |  |  | Print help |
 | `-V`, `--version` |  |  |  | Print short version (`-V`) or version with commit, build time, and rustc details (`--version`). |
 
+Unparseable `-m` / `--minimum-major-minor` values are silently ignored rather than exiting with an error (preserving any valid `TAGVER_MINIMUMMAJORMINOR` value). Passing empty strings to `-p ""` or `-b ""` is not ignored and can produce invalid SemVer output. See [Configuration](config.md) for how each flag and environment variable parses edge values.
+
 ## JSON output
 
-Passing `--format json` prints a pretty-printed JSON object to standard output with alphabetically ordered keys.
+Passing `--format json` prints a pretty-printed JSON object to standard output with alphabetically ordered keys. Tracing logs share standard output (including `WARN` lines emitted at the default `normal` verbosity, such as shallow-clone warnings), so scripts parsing JSON output should pass `-v quiet`.
 
 | Field | Type | Description |
 | --- | --- | --- |

@@ -10,9 +10,10 @@ Before we start, make sure you have Rust 1.88 or later installed and the two-com
 
 ## Create a binary crate
 
-First we create a new Cargo binary project beside `tagver-demo` and add the `tagver` crate:
+First we move to the parent directory of `tagver-demo` (omit `cd ..` if you are already outside `tagver-demo`), create a new Cargo binary project beside it, and add the `tagver` crate:
 
 ```sh
+cd ..
 cargo new tagver-consumer
 cd tagver-consumer
 cargo add tagver@0.1
