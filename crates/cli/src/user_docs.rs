@@ -2923,10 +2923,8 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let demo_repo = tmp.path().join("tagver-demo");
     let tutorial_crate = tmp.path().join("tagver-consumer");
-    let embed_crate = tmp.path().join("tagver-embed");
     fs::create_dir_all(&demo_repo).unwrap();
     fs::create_dir_all(tutorial_crate.join("src")).unwrap();
-    fs::create_dir_all(embed_crate.join("src")).unwrap();
 
     let git = |repo_dir: &Path, args: &[&str]| {
         let status = ProcessCommand::new("git")
@@ -3040,11 +3038,16 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
         String::from_utf8_lossy(&helper_test.stderr)
     );
 
-    // 2. Build and run embed-version-in-rust.md's exact build.rs + src/main.rs inside its own Git repo,
-    // then add a new tag and verify cargo:rerun-if-changed picks up the new version without cargo clean.
-    git(&embed_crate, &["init", "-q"]);
-    git(&embed_crate, &["config", "user.name", "Demo Author"]);
-    git(&embed_crate, &["config", "user.email", "demo@example.com"]);
+    // 2. Build and run embed-version-in-rust.md's exact build.rs + src/main.rs inside a
+    // repository subdirectory (`embed-repo/app`, so `.git` sits above the crate root, as in
+    // workspaces and multi-directory repos), then add tag `2.0.0` with NO file edits and
+    // confirm `cargo:rerun-if-changed` triggers a build.rs rerun automatically.
+    let embed_repo = tmp.path().join("tagver-embed-repo");
+    let embed_crate = embed_repo.join("app");
+    fs::create_dir_all(embed_crate.join("src")).unwrap();
+    git(&embed_repo, &["init", "-q"]);
+    git(&embed_repo, &["config", "user.name", "Demo Author"]);
+    git(&embed_repo, &["config", "user.email", "demo@example.com"]);
     let embed_toml = format!(
         "[package]\nname = \"tagver-embed\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[build-dependencies]\ntagver = {{ path = {quoted_path} }}\n"
     );
@@ -3056,9 +3059,9 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
     .unwrap();
     fs::write(embed_crate.join("build.rs"), &howto_blocks[0]).unwrap();
     fs::write(embed_crate.join("src/main.rs"), &howto_blocks[1]).unwrap();
-    git(&embed_crate, &["add", "."]);
-    git(&embed_crate, &["commit", "-q", "-m", "Initial app"]);
-    git(&embed_crate, &["tag", "1.0.0"]);
+    git(&embed_repo, &["add", "."]);
+    git(&embed_repo, &["commit", "-q", "-m", "Initial app"]);
+    git(&embed_repo, &["tag", "1.0.0"]);
 
     let run1 = ProcessCommand::new(env!("CARGO"))
         .args(["run", "--offline"])
@@ -3077,9 +3080,24 @@ fn developers_tutorial_and_howto_code_run_against_synthetic_repo() {
         "App version: 1.0.0"
     );
 
+    // Let Cargo settle its fingerprint (Cargo.lock update from run1) before tagging,
+    // so run2 only rebuilds if `cargo:rerun-if-changed` detects the new Git tag.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let settled = ProcessCommand::new(env!("CARGO"))
+        .args(["run", "--offline"])
+        .current_dir(&embed_crate)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .expect("settle embed crate build");
+    assert!(settled.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&settled.stdout).trim(),
+        "App version: 1.0.0"
+    );
+
     // Tag HEAD with 2.0.0 with NO package file edits and confirm cargo:rerun-if-changed
     // triggers a build.rs rerun automatically (without `cargo clean`).
-    git(&embed_crate, &["tag", "2.0.0"]);
+    git(&embed_repo, &["tag", "2.0.0"]);
 
     let run2 = ProcessCommand::new(env!("CARGO"))
         .args(["run", "--offline"])
