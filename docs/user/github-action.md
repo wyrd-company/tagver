@@ -97,3 +97,7 @@ The Action runs `tagver --format json` and maps the JSON fields to step outputs 
 ```sh
 tagver --tag-prefix release- --auto-increment minor --minimum-major-minor 1.0 --build-metadata ci --format json
 ```
+
+![Terminal screenshot of tagver --format json outputting the exact fields parsed by the GitHub Action one commit after tag release-1.0.0.](assets/github-action.png)
+
+In the screenshot above, one commit after `release-1.0.0`, `tagver` produces `version` `"1.1.0-alpha.0.1+ci"`, `major` `1`, `minor` `1`, `patch` `0`, `pre_release` `["alpha", "0", "1"]` (exposed as `pre-release` `"alpha.0.1"`), and `build_metadata` `"ci"` (exposed as `build-metadata` `"ci"`).

@@ -6,6 +6,9 @@
 schemaVersion: 1
 assets:
   - assets/demo.gif
+  - assets/install.png
+  - assets/configure.gif
+  - assets/github-action.png
   - assets/logo.svg
   - assets/logo-dark.svg
   - assets/favicon.svg

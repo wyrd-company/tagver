@@ -40,6 +40,15 @@ tasks:
     cmds:
       - TAGVER_BLESS=1 cargo test -p tagver-cli user_docs::the_generated_reference_is_committed
 
+  demo:
+    desc: Regenerate published terminal recordings and screenshots in docs/user/assets with VHS
+    cmds:
+      - cargo build -p tagver-cli
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/demo.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/install.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/configure.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/github-action.tape
+
   brand:
     desc: Generate the brand assets in docs/user/assets/ from DESIGN.md
     dir: scripts/brand

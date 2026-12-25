@@ -10,7 +10,7 @@ Before we start, install `tagver` ([Installation](install.md)) and confirm that 
 
 ![Terminal recording of tagver printing the version as text and as JSON one commit after the 1.2.3 tag.](assets/demo.gif)
 
-In the recording above, we inspect a repository with a `1.2.3` tag and one commit on top of it, run `tagver`, and run `tagver --format json`. Let us build that repository step by step so we can run every command ourselves.
+In the recording above, we inspect a repository with a `1.2.3` tag and one commit on top of it, run `tagver` (`1.2.4-alpha.0.1`), run `tagver --format json`, and pass `--auto-increment minor` (`1.3.0-alpha.0.1`). Let us build that repository step by step so we can run every command ourselves.
 
 ## Create a sample repository
 

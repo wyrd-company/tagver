@@ -8,6 +8,10 @@ Customize how `tagver` discovers tags, increments versions, formats pre-release 
 
 For the complete list of flags, environment variables, accepted values, and defaults, see [Command line](command-line.md) and [Configuration](config.md).
 
+![Terminal recording showing tagver filtering release- prefixed tags, reading TAGVER_ environment variables, and overriding them with CLI flags.](assets/configure.gif)
+
+In the recording above, we run `tagver --tag-prefix release-` one commit after `release-1.0.0` (`1.0.1-alpha.0.1`), export `TAGVER_TAGPREFIX=release-` and `TAGVER_AUTOINCREMENT=minor` to get `1.1.0-alpha.0.1`, and then override the environment with `tagver --auto-increment major --build-metadata ci.42` (`2.0.0-alpha.0.1+ci.42`).
+
 ## Filter tags by prefix
 
 When your repository uses prefixed release tags such as `v1.2.3` or `release-1.2.3`, pass `--tag-prefix` (or set `TAGVER_TAGPREFIX`) so `tagver` strips the prefix and ignores unrelated tags:

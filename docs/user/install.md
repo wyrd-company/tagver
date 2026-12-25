@@ -76,4 +76,8 @@ tagver --version
 tagver --help
 ```
 
+![Terminal screenshot of tagver --version showing build metadata and tagver --help listing all arguments and options.](assets/install.png)
+
+In the terminal output, `tagver --version` prints the installed version alongside the Git commit, build timestamp, and Rust compiler version, and `tagver --help` lists the positional `[WORKING_DIRECTORY]` argument and every command-line option.
+
 Follow [Getting started](getting-started.md) to walk through your first version calculation.
