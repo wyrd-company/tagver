@@ -1,0 +1,57 @@
+# ryl lints and formats YAML, including Markdown front matter and fenced yaml
+# blocks. Prose is never hard-wrapped.
+exclude = [
+  "/.github/actions/",
+  "/.github/workflows/abandon.yml",
+  "/.github/workflows/build.yml",
+  "/.github/workflows/publish-action-major-tag.yml",
+  "/.github/workflows/publish-crates-io.yml",
+  "/.github/workflows/publish-docs.yml",
+  "/.github/workflows/publish-github-release.yml",
+  "/.github/workflows/publish-homebrew.yml",
+  "/.github/workflows/rehearse.yml",
+  "/.github/workflows/release.yml",
+  "/.github/workflows/smoke.yml",
+  "/.github/workflows/version.yml",
+]
+
+[files]
+yaml = ["*.yaml", "*.yml"]
+markdown = ["*.md"]
+
+[lint.rules]
+anchors = "enable"
+braces = "enable"
+brackets = "enable"
+colons = "enable"
+commas = "enable"
+document-end = "disable"
+document-start = "disable"
+empty-lines = "enable"
+empty-values = "disable"
+float-values = "disable"
+hyphens = "enable"
+indentation = "enable"
+key-duplicates = "enable"
+key-ordering = "disable"
+line-length = "disable"
+new-line-at-end-of-file = "enable"
+new-lines = "enable"
+octal-values = "disable"
+quoted-strings = "disable"
+trailing-spaces = "enable"
+
+[lint.rules.comments]
+level = "warning"
+
+[lint.rules.comments-indentation]
+level = "warning"
+
+[lint.rules.truthy]
+level = "warning"
+check-keys = false
+
+[format]
+prose-wrap = "never"
+keep-quotes = true
+quote-style = "preserve"

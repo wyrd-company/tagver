@@ -8,18 +8,25 @@ use serde::Serialize;
 /// # Examples
 /// Parsing and formatting a version:
 /// ```rust
-/// use tagver::{Version, TagVerError};
+/// use tagver::{TagVerError, Version};
 ///
-/// let version: Version = "1.2.3".parse()?;
-/// assert_eq!(version.to_string(), "1.2.3");
-/// # Ok::<_, TagVerError>(())
+/// fn main() -> Result<(), TagVerError> {
+///     let version: Version = "1.2.3".parse()?;
+///     assert_eq!(version.to_string(), "1.2.3");
+///     Ok(())
+/// }
 /// ```
 #[derive(Debug, Clone, Serialize)]
 pub struct Version {
+    /// Major version component.
     pub major: u32,
+    /// Minor version component.
     pub minor: u32,
+    /// Patch version component.
     pub patch: u32,
+    /// Dot-separated pre-release identifiers (empty for RTM versions).
     pub prerelease: Vec<String>,
+    /// Optional build metadata string (without the leading `+`).
     pub build_metadata: Option<String>,
 }
 

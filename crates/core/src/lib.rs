@@ -1,5 +1,5 @@
 //! # TagVer core library
-//! Minimalistic version calculation from Git tags, mirroring the original .NET MinVer behavior.
+//! Minimalistic version calculation from Git tags, inspired by .NET MinVer.
 //!
 //! ## Quick Start
 //!
@@ -50,9 +50,10 @@ pub use version::Version;
 /// ```
 ///
 /// # Errors
-/// - [`TagVerError::GitRepoNotFound`] if the path is not inside a Git repository.
-/// - [`TagVerError::GitCommand`] or [`TagVerError::Other`] for underlying Git failures.
-/// - [`TagVerError::InvalidSemver`] if tags contain invalid SemVer.
+/// - [`TagVerError::GitRepoNotFound`] if the path is not inside a valid Git repository or opening it fails.
+/// - [`TagVerError::Other`] for failures reading Git references or `HEAD`.
+///
+/// Tags that do not parse as SemVer 2.0.0 are skipped during tag discovery rather than returning an error.
 pub fn calculate_version(
     work_dir: impl Into<std::path::PathBuf>,
     config: &Config,
@@ -78,22 +79,26 @@ pub fn calculate_version(
     })
 }
 
-/// Calculate the version, falling back to the default version when no repository is found.
+/// Calculate the version, falling back to the default version when opening a repository fails.
 ///
 /// # Examples
-/// Using a non-repository directory will return the default version instead of erroring:
+/// Using a non-repository directory returns the default version instead of erroring:
 /// ```rust
 /// use tagver::{calculate_version_with_fallback, Config, TagVerError};
 ///
-/// let config = Config::default();
-/// let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &config)?;
-/// assert_eq!(result.to_string(), "0.0.0-alpha.0");
-/// assert!(!result.is_from_tag);
-/// # Ok::<_, TagVerError>(())
+/// fn main() -> Result<(), TagVerError> {
+///     let config = Config::default();
+///     let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &config)?;
+///     assert_eq!(result.to_string(), "0.0.0-alpha.0");
+///     assert!(!result.is_from_tag);
+///     Ok(())
+/// }
 /// ```
 ///
 /// # Errors
-/// - [`TagVerError::GitCommand`] or [`TagVerError::Other`] for unexpected Git errors during fallback discovery.
+/// - [`TagVerError::Other`] for failures reading Git references or `HEAD` after a repository is opened.
+///
+/// Because [`Repository::discover`] maps every failure to open a repository (including a malformed `.git/config`) to [`TagVerError::GitRepoNotFound`], any failure to open the repository takes the default-version fallback.
 pub fn calculate_version_with_fallback(
     work_dir: impl Into<std::path::PathBuf>,
     config: &Config,
@@ -117,17 +122,23 @@ pub fn calculate_version_with_fallback(
 /// ```rust
 /// use tagver::{calculate_version_with_fallback, Config, TagVerError};
 ///
-/// let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &Config::default())?;
-/// assert_eq!(result.version.to_string(), "0.0.0-alpha.0");
-/// assert_eq!(result.height, 0);
-/// assert!(!result.is_from_tag);
-/// # Ok::<_, TagVerError>(())
+/// fn main() -> Result<(), TagVerError> {
+///     let result = calculate_version_with_fallback("/tmp/not-a-repo-tagver", &Config::default())?;
+///     assert_eq!(result.version.to_string(), "0.0.0-alpha.0");
+///     assert_eq!(result.height, 0);
+///     assert!(!result.is_from_tag);
+///     Ok(())
+/// }
 /// ```
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct CalculationResult {
+    /// Calculated semantic version.
     pub version: Version,
+    /// Number of first-parent commits walked from `HEAD` to the base tag (or root).
     pub height: u32,
+    /// `true` when `HEAD` sits directly on a matching version tag (`height == 0`).
     pub is_from_tag: bool,
+    /// Working directory analyzed for this calculation.
     pub work_dir: std::path::PathBuf,
 }
 
