@@ -7,7 +7,7 @@
         "announce": false,
         "approval": false,
         "ci_workflow": "CI",
-        "cloudflare_worker": false,
+        "crates_io_cargo_version": "",
         "crates_io_from_release": false,
         "crates_io_packages": [
           "tagver",
@@ -15,6 +15,12 @@
         ],
         "crates_io_unit": "tagver",
         "default_branch": "main",
+        "deploy_target": "none",
+        "github_action_from_release": true,
+        "github_action_smoke_inputs": [
+          "use-installed=true"
+        ],
+        "github_action_unit": "tagver",
         "github_release_archives": [
           "x86_64-unknown-linux-gnu tagver-linux-x86_64.tar.gz",
           "aarch64-unknown-linux-gnu tagver-linux-arm64.tar.gz",
@@ -42,13 +48,14 @@
         "homebrew_formula": "Formula/tagver.rb",
         "homebrew_formula_recipe": "./.github/actions/homebrew-formula",
         "homebrew_from_release": true,
+        "homebrew_pull_request": false,
         "homebrew_tap": "wyrd-company/homebrew-tools",
         "homebrew_unit": "tagver",
         "hooks": [
           "tagver-docs publish-docs.yml tagver follows=github-release,crates-io,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
-          "docs-only publish-docs.yml tagver-docs follows=github-release,crates-io,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
-          "action-major-tag publish-action-major-tag.yml tagver follows=github-release tag-input=ref permissions=contents:write"
+          "docs-only publish-docs.yml tagver-docs follows=github-release,crates-io,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
         ],
+        "keep_staged_files": false,
         "release_contents_check": false,
         "release_model": {
           "$schema": "https://intentional.foo/schemas/release-model/1",
@@ -166,10 +173,11 @@
         "targets": [
           "github-release",
           "crates-io",
-          "homebrew"
+          "homebrew",
+          "github-action-major-tag"
         ]
       },
-      "commit": "f84eacd72057b782e3f53352927314f8c3261cf0",
+      "commit": "138dab2ecbdcb9633cfc66068dfb9c8a77ee9087",
       "context": {},
       "generated": "2026-12-24T04:35:38.791760734-08:00[America/Los_Angeles]",
       "parts": [],
@@ -200,7 +208,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/cut/cut.sh": {
-          "blob": "ad46e77a7e1f9b6406414b64293721066739399d",
+          "blob": "ea9fb2bcae86e767cbfd2d3976f03631b5b138d9",
           "mode": "100644",
           "origin": "toha"
         },
@@ -220,7 +228,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/describe/describe.sh": {
-          "blob": "d3adea5cc9cc6c4f278ff59666d0877c3874a3be",
+          "blob": "43520f1df5bca4480d5574a7757a1c85a75ead29",
           "mode": "100644",
           "origin": "toha"
         },
@@ -230,7 +238,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/download/smoke-homebrew.sh": {
-          "blob": "f82e77dc599fb4ac0e1cbd659f1253b2e80208f2",
+          "blob": "bb31c62ad077df6bcc734f5a17bbc9f53ecb33e3",
           "mode": "100644",
           "origin": "toha"
         },
@@ -259,13 +267,18 @@
           "mode": "100644",
           "origin": "toha"
         },
+        ".github/actions/intentional-release/publish/newer-release.sh": {
+          "blob": "a53f471fbbd11969a4d3db6650d58b7c04b909c0",
+          "mode": "100644",
+          "origin": "toha"
+        },
         ".github/actions/intentional-release/publish/registry-wait.sh": {
           "blob": "070d25436b29266506b5a43da7689b5cd0a66d9b",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/release-targets.jq": {
-          "blob": "cbea90985820544e5641a05cd9ed61aed5a7487f",
+          "blob": "431d5307b954b786499aa043ec961d68cc4f54ae",
           "mode": "100644",
           "origin": "toha"
         },
@@ -275,7 +288,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/release/end.sh": {
-          "blob": "c6315d49751af5f371889a1672b59a0c4befc058",
+          "blob": "2dd03e56b47f199b1a01be1863df3eaf1148afd0",
           "mode": "100644",
           "origin": "toha"
         },
@@ -290,17 +303,17 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/stage/action.yml": {
-          "blob": "c18ccb02bed0c4cd08a5a32748458b5099a59cb0",
+          "blob": "a18627e44eb3878ab4c5c5b8e3d39f6f8f6a20dd",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/stage/index.mjs": {
-          "blob": "47c6ee2771ead625a4369f279414352bb9c5535f",
+          "blob": "665ba81d575f42163ecc0a75b27445c043e93ec4",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/staged/check-draft.sh": {
-          "blob": "05778e23c4edb778a5ee1666e35de2b0a52c47d1",
+          "blob": "a8ab6249f01ebb8a8a0de6e13ab381ca621f7f41",
           "mode": "100644",
           "origin": "toha"
         },
@@ -310,17 +323,27 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/staged/publish-notes.sh": {
-          "blob": "c01d4c9cf02b41174e6a34f31d88bb485cd83343",
+          "blob": "f275632ebdb72adffe65c5cbe4d6f41e4cb849b2",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/standalone-refs.sh": {
-          "blob": "345958c40c4bdc63c001a6ca89ce404b937630de",
+          "blob": "3c6892515fd2385a5de4be2f08a1efa71de4fa9d",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/start/start.sh": {
           "blob": "e456db7b32cdd3d1dbf49b6ec3395e01fd9f6cc9",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/action.yml": {
+          "blob": "aa8dcc9d663c6d82fd1610c343dce9ddfdf2c64e",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/index.mjs": {
+          "blob": "45e4ac3f8c2e488f771ada03790648d5dd0b048a",
           "mode": "100644",
           "origin": "toha"
         },
@@ -330,7 +353,7 @@
           "origin": "toha"
         },
         ".github/intentional/plan.json": {
-          "blob": "98b66646480845b925f1592af34ef1629afc2764",
+          "blob": "199e86ff691ea9c5aa4286b08308ddb2e9cc0049",
           "mode": "100644",
           "origin": "toha"
         },
@@ -345,12 +368,22 @@
           "origin": "toha"
         },
         ".github/workflows/build.yml": {
-          "blob": "c26067b0d6907da6afea53a713c91d21075a6091",
+          "blob": "f7a20f1b6f4460b3ce3e9f67b7a3597204201726",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/cargo-config.yml": {
+          "blob": "991c211daa2ff8357844dea60dfffa7f6f6729be",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/publish-crates-io.yml": {
-          "blob": "709daf51de95b177dfc792fe79d7afa2c5d49d94",
+          "blob": "dd64d784719950dd1e155099d37d67c9a32af106",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/publish-github-action-major-tag.yml": {
+          "blob": "02a51ecf0653f26af4e586d240f033c6a19792eb",
           "mode": "100644",
           "origin": "toha"
         },
@@ -360,22 +393,22 @@
           "origin": "toha"
         },
         ".github/workflows/publish-homebrew.yml": {
-          "blob": "eaf508d898ae1353c5ec2c6bbb9f9a4cd4e2782d",
+          "blob": "c11786726e1eeaa8253505fc682a4d6d2de9c614",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/rehearse.yml": {
-          "blob": "d18153219f4ae7d4fb4e1db184aa3dcc983c6aab",
+          "blob": "9bce77ae3f86b1ce6a300afdd0804b8b864cd73f",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/release.yml": {
-          "blob": "2ff433056fab9c2f3b46c409c620b4b40b3e511c",
+          "blob": "e42259abeea0742917159211d283971dcb39db38",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/smoke.yml": {
-          "blob": "537beb5798df9679833597ffc2b8d78d14617a86",
+          "blob": "1f6eb8ea8b6fac949870247dbe653065d8fdd03a",
           "mode": "100644",
           "origin": "toha"
         },
@@ -385,10 +418,191 @@
           "origin": "toha"
         }
       },
+      "render_inputs": {
+        "previous": {
+          "answers": {
+            "after_apply": "cargo update --workspace",
+            "announce": false,
+            "approval": false,
+            "ci_workflow": "CI",
+            "cloudflare_worker": false,
+            "crates_io_cargo_version": "",
+            "crates_io_from_release": false,
+            "crates_io_packages": [
+              "tagver",
+              "tagver-cli"
+            ],
+            "crates_io_unit": "tagver",
+            "default_branch": "main",
+            "github_action_from_release": true,
+            "github_action_smoke_inputs": [
+              "use-installed=true"
+            ],
+            "github_action_unit": "tagver",
+            "github_release_archives": [
+              "x86_64-unknown-linux-gnu tagver-linux-x86_64.tar.gz",
+              "aarch64-unknown-linux-gnu tagver-linux-arm64.tar.gz",
+              "aarch64-apple-darwin tagver-macos-arm64.tar.gz",
+              "x86_64-pc-windows-msvc tagver-windows-x86_64.zip"
+            ],
+            "github_release_builds": [
+              "x86_64-unknown-linux-gnu ubuntu-latest",
+              "aarch64-unknown-linux-gnu ubuntu-latest ubuntu-24.04-arm",
+              "aarch64-apple-darwin macos-latest",
+              "x86_64-pc-windows-msvc windows-latest"
+            ],
+            "github_release_recipe": "./.github/actions/build-release",
+            "github_release_rehearsal_paths": [
+              "Cargo.*",
+              "crates/**",
+              "LICENSE",
+              "README.md",
+              "scripts/check-windows-imports.py",
+              "scripts/render-homebrew-formula.sh"
+            ],
+            "github_release_rehearse": true,
+            "github_release_smoke_recipe": "./.github/actions/smoke-release",
+            "github_release_unit": "tagver",
+            "homebrew_formula": "Formula/tagver.rb",
+            "homebrew_formula_recipe": "./.github/actions/homebrew-formula",
+            "homebrew_from_release": true,
+            "homebrew_pull_request": false,
+            "homebrew_tap": "wyrd-company/homebrew-tools",
+            "homebrew_unit": "tagver",
+            "hooks": [
+              "tagver-docs publish-docs.yml tagver follows=github-release,crates-io,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
+              "docs-only publish-docs.yml tagver-docs follows=github-release,crates-io,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
+            ],
+            "keep_staged_files": false,
+            "release_contents_check": false,
+            "release_model": {
+              "$schema": "https://intentional.foo/schemas/release-model/1",
+              "paths": {
+                "config": ".intentional/config.yml",
+                "intents": ".intentional/intents",
+                "model": ".intentional/release-model.json"
+              },
+              "release_groups": {
+                "fixed": [],
+                "linked": []
+              },
+              "release_units": {
+                "tagver": {
+                  "changelog": "CHANGELOG.md",
+                  "depends_on": [],
+                  "disposition": "managed",
+                  "ecosystems": [
+                    "cargo"
+                  ],
+                  "path": ".",
+                  "projections": [
+                    {
+                      "adapter": "cargo",
+                      "file": "crates/core/Cargo.toml",
+                      "generic": false,
+                      "mode": "committed",
+                      "native_identity": "tagver",
+                      "workspace_file": "crates/core/Cargo.toml"
+                    },
+                    {
+                      "adapter": "cargo",
+                      "file": "crates/cli/Cargo.toml",
+                      "generic": false,
+                      "mode": "committed",
+                      "native_identity": "tagver-cli",
+                      "workspace_file": "crates/cli/Cargo.toml"
+                    },
+                    {
+                      "adapter": "toml",
+                      "file": "crates/cli/Cargo.toml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/dependencies/tagver/version",
+                      "workspace_file": "crates/cli/Cargo.toml"
+                    },
+                    {
+                      "adapter": "toml",
+                      "file": "crates/cli/Cargo.toml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/build-dependencies/tagver/version",
+                      "workspace_file": "crates/cli/Cargo.toml"
+                    },
+                    {
+                      "adapter": "yaml",
+                      "file": "/docs/user/docs.yml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/products/tagver/version",
+                      "workspace_file": "docs/user/docs.yml"
+                    }
+                  ],
+                  "release_record": "required",
+                  "sources": [
+                    {
+                      "detector": "cargo-package",
+                      "path": "crates/cli/Cargo.toml"
+                    },
+                    {
+                      "detector": "cargo-package",
+                      "path": "crates/core/Cargo.toml"
+                    }
+                  ],
+                  "tags": {
+                    "primary": {
+                      "role": "primary",
+                      "tag_after": [],
+                      "template": "{version}"
+                    }
+                  }
+                },
+                "tagver-docs": {
+                  "changelog": "docs/user/CHANGELOG.md",
+                  "depends_on": [
+                    "tagver"
+                  ],
+                  "disposition": "managed",
+                  "ecosystems": [],
+                  "path": "docs/user",
+                  "projections": [
+                    {
+                      "adapter": "yaml",
+                      "file": "/docs/user/docs.yml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/products/tagver/docs-version",
+                      "workspace_file": "docs/user/docs.yml"
+                    }
+                  ],
+                  "release_record": "required",
+                  "sources": [],
+                  "tags": {
+                    "primary": {
+                      "role": "primary",
+                      "tag_after": [],
+                      "template": "{id}@{version}"
+                    }
+                  }
+                }
+              },
+              "workspace_tags": {}
+            },
+            "requires_pull_requests": true,
+            "targets": [
+              "github-release",
+              "crates-io",
+              "homebrew",
+              "github-action-major-tag"
+            ]
+          },
+          "exists": true
+        },
+        "projection": 2
+      },
       "source": "gh:wyrd-company/intentional-release#templates/release-chain",
       "target": ".",
-      "template": "gh:wyrd-company/intentional-release@f84eacd72057b782e3f53352927314f8c3261cf0#templates/release-chain",
-      "template_version": "0.5.1"
+      "template": "gh:wyrd-company/intentional-release@138dab2ecbdcb9633cfc66068dfb9c8a77ee9087#templates/release-chain",
+      "template_version": "0.6.1"
     }
   ]
 }

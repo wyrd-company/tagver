@@ -33,6 +33,7 @@ Runners must provide `bash`, `curl`, `tar` (System32 `tar.exe` on Windows), `pyt
 | `ignore-height` | No | `false` | Ignore height in version calculation |
 | `working-directory` | No | `.` | Working directory to analyze |
 | `tagver-version` | No | `latest` | Version of tagver to download (e.g., "0.1.8" or "latest") |
+| `use-installed` | No | `false` | Use an existing tagver binary on PATH instead of downloading a release |
 
 ## Outputs
 

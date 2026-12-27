@@ -44,3 +44,10 @@ runs:
 
         help="$("$executable" --help)"
         [[ "$help" == *"Calculate version numbers"* ]]
+
+        bin_dir="$(dirname "$executable")"
+        if [[ "$TARGET" == *windows* ]]; then
+          cygpath -w "$bin_dir" >>"$GITHUB_PATH"
+        else
+          printf '%s\n' "$bin_dir" >>"$GITHUB_PATH"
+        fi

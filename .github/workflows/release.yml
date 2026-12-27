@@ -103,8 +103,21 @@ jobs:
       step: "smoked:homebrew"
       staged: ${{ needs.build.outputs.staged }}
 
+  smoke-github-action-major-tag:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-action-major-tag'].kind == 'github-action-major-tag'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:github-action-major-tag"
+      staged: ${{ needs.build.outputs.staged }}
+
   publish-github-release:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).targets['github-release'].kind == 'github-release'
@@ -116,7 +129,7 @@ jobs:
       staged: ${{ needs.build.outputs.staged }}
 
   publish-crates-io:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).targets['crates-io'].kind == 'crates-io'
@@ -129,7 +142,7 @@ jobs:
       staged: ${{ needs.build.outputs.staged }}
 
   publish-homebrew:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).targets['homebrew'].kind == 'homebrew'
@@ -142,8 +155,20 @@ jobs:
     secrets:
       FORMULAE_PUBLISH_KEY: ${{ secrets.FORMULAE_PUBLISH_KEY }}
 
+  publish-github-action-major-tag:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-action-major-tag'].kind == 'github-action-major-tag'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-github-action-major-tag.yml
+    with:
+      release: ${{ inputs.release }}
+      commit: ${{ needs.build.outputs.commit }}
+
   hook-tagver-docs:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release, publish-crates-io, publish-homebrew]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release, publish-crates-io, publish-homebrew]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).hooks['tagver-docs'].release_unit == 'tagver'
@@ -157,7 +182,7 @@ jobs:
       WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
 
   hook-docs-only:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release, publish-crates-io, publish-homebrew]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release, publish-crates-io, publish-homebrew]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       fromJSON(inputs.plan).hooks['docs-only'].release_unit == 'tagver-docs'
@@ -170,26 +195,15 @@ jobs:
       WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
       WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
 
-  hook-action-major-tag:
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release]
-    if: >-
-      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
-      fromJSON(inputs.plan).hooks['action-major-tag'].release_unit == 'tagver'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/publish-action-major-tag.yml
-    with:
-      "ref": ${{ fromJSON(needs.claim.outputs.tags)['tagver'] }}
-
   publish-notes:
     name: Publish the GitHub Release
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release, publish-crates-io, publish-homebrew, hook-tagver-docs, hook-docs-only, hook-action-major-tag]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release, publish-crates-io, publish-homebrew, publish-github-action-major-tag, hook-tagver-docs, hook-docs-only]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       !fromJSON(inputs.plan).targets['github-release']
     runs-on: ubuntu-latest
     permissions:
-      contents: write # deletes the staged files from the draft GitHub Release and makes it public
+      contents: write # publishes the GitHub Release and removes staged files by default
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -204,7 +218,7 @@ jobs:
 
   end:
     name: End the release
-    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, publish-github-release, publish-crates-io, publish-homebrew, hook-tagver-docs, hook-docs-only, hook-action-major-tag, publish-notes]
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-homebrew, smoke-github-action-major-tag, publish-github-release, publish-crates-io, publish-homebrew, publish-github-action-major-tag, hook-tagver-docs, hook-docs-only, publish-notes]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest

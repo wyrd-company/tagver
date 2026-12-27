@@ -24,6 +24,12 @@ on:
       staged:
         description: The files staged on the draft GitHub Release, by publish target, with their SHA-256 digests, as JSON.
         value: ${{ jobs.stage.outputs.staged }}
+      draft-url:
+        description: The HTML URL of the draft GitHub Release.
+        value: ${{ jobs.stage.outputs.draft-url }}
+      release-notes:
+        description: A bounded copy of the release notes prepared for this release.
+        value: ${{ jobs.stage.outputs.release-notes }}
 
 permissions: {}
 
@@ -149,19 +155,20 @@ jobs:
         with:
           release: ${{ steps.describe.outputs.staging-tag }}
           version: ${{ fromJSON(steps.describe.outputs.versions)['tagver'] }}
-          files-directory: ${{ env.STAGED }}/github-release
           output: ${{ env.STAGED }}/homebrew/tagver.rb
-      - name: Set up Cargo 1.90.0
+          files-directory: ${{ contains(fromJSON(env.TARGETS), 'github-release') && format('{0}/github-release', env.STAGED) || '' }}
+      - id: rust-toolchain
+        name: Set up Cargo
         if: contains(fromJSON(env.TARGETS), 'crates-io')
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
         with:
-          toolchain: "1.90.0"
+          toolchain: "1.101.0"
       - name: Package the crates
         # The pinned Cargo packages them, as publish-crates-io.yml does, so
         # the crate crates.io records can match the staged one.
         if: contains(fromJSON(env.TARGETS), 'crates-io')
         env:
-          CARGO_VERSION: "1.90.0"
+          CARGO_VERSION: ${{ steps.rust-toolchain.outputs.name }}
           CRATES: "tagver tagver-cli"
         run: |
           read -r -a crates <<<"$CRATES"
@@ -204,6 +211,8 @@ jobs:
       attestations: write
     outputs:
       staged: ${{ steps.stage.outputs.result }}
+      draft-url: ${{ steps.stage.outputs.draft-url }}
+      release-notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,6 +232,26 @@ jobs:
           release: ${{ needs.prepare.outputs.staging-tag }}
           directory: ${{ runner.temp }}/prepared-release/files
           notes: ${{ runner.temp }}/prepared-release/release-notes.md
+      - id: notes
+        name: Export bounded release notes
+        run: |
+          notes_file="$RUNNER_TEMP/prepared-release/release-notes.md"
+          if [[ -s "$notes_file" ]]; then
+            delimiter="$(openssl rand -hex 16)"
+            {
+              printf 'notes<<%s\n' "$delimiter"
+              node -e '
+                const fs = require("node:fs");
+                const text = fs.readFileSync(process.argv[1], "utf8").trim();
+                const limit = 12000;
+                const out = text.length <= limit
+                  ? text
+                  : text.slice(0, limit).trimEnd() + "\n\n... (truncated; open the draft release for the full notes)";
+                process.stdout.write(out);
+              ' "$notes_file"
+              printf '\n%s\n' "$delimiter"
+            } >>"$GITHUB_OUTPUT"
+          fi
       - name: Attest the staged files' build provenance
         # Decided at release time, so a repository that turns public attests
         # its next release. A private repository's attestations need GitHub

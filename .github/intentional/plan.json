@@ -28,6 +28,14 @@
         "path": "Formula/tagver.rb",
         "repository": "wyrd-company/homebrew-tools"
       }
+    },
+    "github-action-major-tag": {
+      "kind": "github-action-major-tag",
+      "release_unit": "tagver",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {}
     }
   },
   "hooks": {
@@ -48,13 +56,6 @@
         "homebrew"
       ],
       "tag_input": "ref"
-    },
-    "action-major-tag": {
-      "release_unit": "tagver",
-      "follows": [
-        "github-release"
-      ],
-      "tag_input": "ref"
     }
   },
   "environments": [],
@@ -63,11 +64,12 @@
     "smoked:github-release": "smoke.yml",
     "smoked:crates-io": "smoke.yml",
     "smoked:homebrew": "smoke.yml",
+    "smoked:github-action-major-tag": "smoke.yml",
     "published:github-release": "publish-github-release.yml",
     "published:crates-io": "publish-crates-io.yml",
     "published:homebrew": "publish-homebrew.yml",
+    "published:github-action-major-tag": "publish-github-action-major-tag.yml",
     "ran:tagver-docs": "publish-docs.yml",
-    "ran:docs-only": "publish-docs.yml",
-    "ran:action-major-tag": "publish-action-major-tag.yml"
+    "ran:docs-only": "publish-docs.yml"
   }
 }

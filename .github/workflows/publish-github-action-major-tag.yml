@@ -1,0 +1,107 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# The release's run calls this to point the Action's major tag at the commit
+# the build built, once every smoke test has passed and the targets the Action
+# follows have published. The in-flight mark is the branch tip that lets the
+# workflow token move the tag, whatever has merged to .github/workflows since.
+name: Publish GitHub Action major tag
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      commit:
+        description: The commit the build built, as build.yml outputs it.
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Publish GitHub Action major tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - name: Point the major tag at the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          COMMIT: ${{ inputs.commit }}
+          UNITS: ${{ steps.describe.outputs.units }}
+        run: |
+          # shellcheck source=/dev/null
+          source .github/actions/intentional-release/branch-refs.sh
+          plan=.github/intentional/plan.json
+          refs="$(jq -L .github/actions/intentional-release -er --argjson units "$UNITS" '
+            include "release-targets";
+            release_targets($units)["github-action-major-tag"] as $target
+            | if $target == null then error("this release has no Action major tag")
+              else ($units[] | select(.id == $target.release_unit)) as $unit
+                | [$target.consumer_path.tag, $unit.tag, $unit.id, $unit.version] | @tsv
+              end
+          ' "$plan")"
+          IFS=$'\t' read -r major_tag unit_tag unit_id unit_version <<<"$refs"
+          if [[ "$(git rev-parse --verify "refs/tags/$unit_tag^{commit}")" != "$COMMIT" ]]; then
+            echo "::error::Action unit tag $unit_tag does not point to the commit the build built, $COMMIT."
+            exit 1
+          fi
+
+          # Send the token to the repository server only on the remote Git calls.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git_remote() {
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+              git "$@"
+          }
+
+          ref="refs/tags/$major_tag"
+          mark=refs/heads/intentional-release/in-flight
+          existing="$(git_remote ls-remote origin "$ref" "$ref^{}")"
+          current="$(awk -v ref="$ref" '$2 == ref { print $1 }' <<<"$existing")"
+          peeled="$(awk -v ref="$ref^{}" '$2 == ref { print $1 }' <<<"$existing")"
+          target_commit="${peeled:-$current}"
+          if [[ "$target_commit" == "$COMMIT" ]]; then
+            echo "The Action major tag $major_tag already points to $COMMIT."
+            exit 0
+          fi
+          if [[ -n "$target_commit" ]]; then
+            newer="$(bash .github/actions/intentional-release/publish/newer-release.sh action-major "$unit_id" "$unit_version" "$target_commit")"
+            if [[ -n "$newer" ]]; then
+              release_notice notice "Leaving Action major tag $major_tag alone for $unit_tag ($unit_version): it already points to newer release $newer in major version ${unit_version%%.*}."
+              exit 0
+            fi
+          fi
+          options=()
+          if [[ -n "$current" ]]; then
+            options+=(--force-with-lease="$ref:$current")
+          fi
+          if output="$(git_remote push "${options[@]}" origin "$COMMIT:$ref" 2>&1)"; then
+            printf '%s\n' "$output" >&2
+          else
+            printf '%s\n' "$output" >&2
+            if workflow_permission_refused "$output"; then
+              mark_at="$(remote_oid git_remote "$mark")" || mark_at=unknown
+              release_notice error "GitHub refused to push $major_tag to release commit $COMMIT because its workflow files differ from every branch tip and GITHUB_TOKEN cannot carry the workflows permission. ${mark#refs/heads/} is ${mark_at:-missing}. Point that branch at the release's version tag $RELEASE, or move $major_tag to $COMMIT by hand, then re-run the failed jobs of the release's run."
+            else
+              release_notice error "Could not push the Action major tag $major_tag. See the Git error above."
+            fi
+            exit 1
+          fi

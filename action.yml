@@ -33,6 +33,10 @@ inputs:
     description: 'Version of tagver to download (e.g., "0.1.8" or "latest")'
     required: false
     default: 'latest'
+  use-installed:
+    description: 'Use an existing tagver binary on PATH instead of downloading a release'
+    required: false
+    default: 'false'
 
 outputs:
   version:
@@ -58,10 +62,16 @@ runs:
   using: "composite"
   steps:
     - name: Install TagVer
+      if: inputs.use-installed != 'true'
       shell: bash
       env:
         REQUESTED_VERSION: ${{ inputs.tagver-version }}
+        USE_INSTALLED: ${{ inputs.use-installed }}
       run: |
+        if [ "$USE_INSTALLED" = "true" ]; then
+          exit 0
+        fi
+
         # Determine OS and Architecture
         OS="$(uname -s)"
         ARCH="$(uname -m)"
