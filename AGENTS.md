@@ -29,12 +29,14 @@ It also includes a GitHub action defined in `action.yml` that downloads release 
 
 ## Useful commands
 
-`taskfile.yml` wraps these: `task build`, `task test`, `task lint`, `task format` and `task check`.
+`taskfile.yml` wraps these: `task build`, `task test`, `task lint`, `task format`, `task check`, `task docs:generate`, `task demo`, and `task brand`.
 
 - Build: `cargo build --workspace --release`
 - Run CLI locally: `cargo run --bin tagver -- --format json`
-- Run tests: `cargo test --workspace` (or `cargo test --test cli` for integration tests)
+- Run tests: `cargo test --workspace` (or `cargo test --test cli` for integration tests; `cargo test -p tagver-cli user_docs` for published docs compliance)
 - Format & lint: `cargo fmt --all` and `cargo clippy --workspace --all-targets -- -D warnings`
+- Published docs reference: `task docs:generate` regenerates `docs/user/{usage,config,github-action-reference,rust-library}.md` from the CLI, `action.yml`, and `crates/core/src/*.rs`.
+- Terminal captures: `task demo` runs `vhs` on `docs/demo/*.tape` to regenerate `docs/user/assets/{demo.gif,install.png,configure.gif,github-action.gif}`.
 - Brand assets: `task brand` writes `docs/user/assets/` from the `DESIGN.md` tokens; `task design:lint` lints `DESIGN.md`. Both need Node and pnpm. Change `DESIGN.md`, not the generated assets.
 
 ## Navigation
@@ -49,8 +51,9 @@ All of the relevant files in the repo are listed here:
 │   ├── cli # Command-line interface crate
 │   │   ├── build.rs # Build script for embedding version info
 │   │   ├── Cargo.toml # CLI crate manifest
-│   │   ├── src
-│   │   │   └── main.rs # CLI entry point
+│   │   ├── src
+│   │   │   ├── main.rs # CLI entry point
+│   │   │   └── user_docs.rs # Published docs generators and compliance checks
 │   │   └── tests
 │   │       └── cli.rs # Integration tests for CLI
 │   └── core # Core library crate
@@ -83,8 +86,10 @@ All of the relevant files in the repo are listed here:
 │           └── versions.rs # Tests for version calculation
 ├── DESIGN.md # Brand design system: mark, favicons and social images
 ├── docs
+│   ├── demo # Reproducible VHS capture scripts (task demo)
 │   └── user # Public docs published to wyrd.foo
-│       ├── assets # Logo, favicons, social images and demo
+│       ├── assets # Logo, favicons, social images and captures
+│       ├── examples # Validated downloadable workflow and script examples
 │       └── docs.yml # wyrd.foo docs contract
 ├── scripts
 │   └── brand # Brand asset generator (task brand), reads DESIGN.md

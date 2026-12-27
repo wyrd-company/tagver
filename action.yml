@@ -30,7 +30,7 @@ inputs:
     required: false
     default: '.'
   tagver-version:
-    description: 'Version of tagver to use (e.g., "v0.1.0" or "latest")'
+    description: 'Version of tagver to download (e.g., "0.1.8" or "latest")'
     required: false
     default: 'latest'
 

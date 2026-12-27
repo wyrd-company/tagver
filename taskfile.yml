@@ -18,22 +18,41 @@ tasks:
       - cargo test --workspace
 
   lint:
-    desc: Check formatting, run clippy and lint DESIGN.md
+    desc: Check formatting, clippy, Markdown, YAML, and DESIGN.md
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets -- -D warnings
+      - rumdl check .
+      - ryl check docs/user
+      - ryl format --check docs/user
       - task: design:lint
 
   format:
     desc: Apply formatting
     cmds:
       - cargo fmt --all
+      - rumdl fmt .
+      - ryl format docs/user
 
   check:
-    desc: Run everything CI runs
+    desc: Run all lints (Rust, Markdown, YAML, DESIGN.md) and the full test suite
     cmds:
       - task: lint
       - task: test
+
+  docs:generate:
+    desc: Regenerate published CLI, configuration, GitHub Action, and Rust library reference pages in docs/user
+    cmds:
+      - TAGVER_BLESS=1 cargo test -p tagver-cli user_docs::the_generated_reference_is_committed
+
+  demo:
+    desc: Regenerate published terminal recordings and screenshots in docs/user/assets with VHS
+    cmds:
+      - cargo build -p tagver-cli
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/demo.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/install.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/configure.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/github-action.tape
 
   brand:
     desc: Generate the brand assets in docs/user/assets/ from DESIGN.md

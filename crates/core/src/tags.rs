@@ -11,7 +11,9 @@ pub type TagMap = HashMap<gix::ObjectId, Vec<VersionTag>>;
 /// A version tag with its parsed information.
 #[derive(Debug, Clone)]
 pub struct VersionTag {
+    /// Parsed semantic version after stripping any configured tag prefix.
     pub version: Version,
+    /// Full Git tag name as stored in `refs/tags/`.
     pub tag_name: String,
 }
 

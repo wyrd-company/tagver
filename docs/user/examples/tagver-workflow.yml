@@ -1,0 +1,30 @@
+name: Calculate version
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate version
+        id: tagver
+        uses: wyrd-company/tagver@0.1.8
+
+      - name: Print version outputs
+        run: |
+          echo "Full:           ${{ steps.tagver.outputs.version }}"
+          echo "Major:          ${{ steps.tagver.outputs.major }}"
+          echo "Minor:          ${{ steps.tagver.outputs.minor }}"
+          echo "Patch:          ${{ steps.tagver.outputs.patch }}"
+          echo "Pre-release:    ${{ steps.tagver.outputs.pre-release }}"
+          echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"

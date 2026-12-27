@@ -7,20 +7,21 @@
 
 # TagVer
 
-[![CI](https://github.com/wyrd-company/tagver/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wyrd-company/tagver/actions/workflows/ci.yml?query=branch%3Amain) [![Crates.io Version](https://img.shields.io/crates/v/tagver)](https://crates.io/crates/tagver-cli) [![docs.rs](https://img.shields.io/docsrs/tagver?logo=docsdotrs&link=https%3A%2F%2Fdocs.rs%2Ftagver%2Flatest%2Ftagver%2F)](https://crates.io/crates/tagver-cli)
- ![Binary Size](https://img.shields.io/crates/size/tagver-cli?logo=rust) ![MSRV](https://img.shields.io/crates/msrv/tagver?logo=rust)
+[![CI](https://github.com/wyrd-company/tagver/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wyrd-company/tagver/actions/workflows/ci.yml?query=branch%3Amain) [![Crates.io Version](https://img.shields.io/crates/v/tagver)](https://crates.io/crates/tagver-cli) [![docs.rs](https://img.shields.io/docsrs/tagver?logo=docsdotrs&link=https%3A%2F%2Fdocs.rs%2Ftagver%2Flatest%2Ftagver%2F)](https://crates.io/crates/tagver-cli) ![Binary Size](https://img.shields.io/crates/size/tagver-cli?logo=rust) ![MSRV](https://img.shields.io/crates/msrv/tagver?logo=rust)
 
 
-A fast, dependency-free, CLI tool and Rust library for calculating version numbers from Git repository tags.
+A fast, dependency-free CLI tool and Rust library for calculating version numbers from Git repository tags.
 
-This project is heavily influenced by the excellent [MinVer CLI](https://github.com/adamralph/minver) CLI .NET tool, written in Rust and incorporating the [`gitoxide`](https://github.com/GitoxideLabs/gitoxide) crate.
+Read the full documentation on [wyrd.foo](https://wyrd.foo/docs/tagver/getting-started/) (or browse [`docs/user/`](docs/user/getting-started.md) in this repository).
+
+This project is heavily influenced by the [MinVer](https://github.com/adamralph/minver) .NET tool, written in Rust and built on [`gitoxide`](https://github.com/GitoxideLabs/gitoxide).
 
 ## Features
 
 - **Tag-driven versioning**: Uses Git tags as the single source of truth for versions
 - **Height calculation**: Automatically calculates distance from tagged commits to generate alpha versions
 - **Cross-platform**: Single binary that runs anywhere Rust compiles
-- **Zero dependencies**: Statically linked binary with no runtime dependencies
+- **Self-contained binary**: Single native executable with no external `git` CLI dependency (prebuilt Linux binaries require glibc 2.34+)
 - **Environment variable support**: Fully configurable using environment variables
 - **JSON formatted version output**: Outputs version information to JSON for easy scripting
 - **First-parent traversal**: Correctly handles merge commits seamlessly
@@ -30,7 +31,7 @@ This project is heavily influenced by the excellent [MinVer CLI](https://github.
 ## Installation
 
 ```bash
-cargo install tagver-cli
+cargo install tagver-cli --locked
 ```
 
 ```bash
@@ -52,7 +53,7 @@ tagver
 tagver --help
 
 # Output JSON
-tagver --format JSON
+tagver --format json
 ```
 
 ### Environment variables
@@ -100,31 +101,31 @@ Usage:
 
 ```yaml
 steps:
-   - uses: actions/checkout@v4
-      with:
-         fetch-depth: 0
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0
 
-   - name: Calculate version
-      id: tagver
-      uses: wyrd-company/tagver@v0
-      with: # All optional
-         tag-prefix: 'v'
-         auto-increment: patch
-         default-pre-release-identifiers: "alpha.0"
-         minimum-major-minor: "1.0"
-         build-metadata: beta
-         ignore-height: true
-         working-directory: '.'
-         tagver-version: "0.1.0"
+  - name: Calculate version
+    id: tagver
+    uses: wyrd-company/tagver@0.1.8
+    with: # All optional
+      tag-prefix: 'v'
+      auto-increment: patch
+      default-pre-release-identifiers: 'alpha.0'
+      minimum-major-minor: '1.0'
+      build-metadata: beta
+      ignore-height: true
+      working-directory: '.'
+      tagver-version: '0.1.8'
 
-   - name: Use version
-      run: |
-         echo "Full: ${{ steps.tagver.outputs.version }}"
-         echo "Major: ${{ steps.tagver.outputs.major }}"
-         echo "Minor: ${{ steps.tagver.outputs.minor }}"
-         echo "Patch: ${{ steps.tagver.outputs.patch }}"
-         echo "Pre-release: ${{ steps.tagver.outputs.pre-release }}"
-         echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"
+  - name: Use version
+    run: |
+      echo "Full: ${{ steps.tagver.outputs.version }}"
+      echo "Major: ${{ steps.tagver.outputs.major }}"
+      echo "Minor: ${{ steps.tagver.outputs.minor }}"
+      echo "Patch: ${{ steps.tagver.outputs.patch }}"
+      echo "Pre-release: ${{ steps.tagver.outputs.pre-release }}"
+      echo "Build-metadata: ${{ steps.tagver.outputs.build-metadata }}"
 ```
 
 ## Acknowledgments
