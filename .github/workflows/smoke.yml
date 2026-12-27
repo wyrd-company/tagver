@@ -257,3 +257,5 @@ jobs:
           archive-directory: "${{ runner.temp }}/archive"
       - name: Run the Action from the tagged commit
         uses: ./
+        with:
+          "use-installed": "true"

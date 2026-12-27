@@ -17,7 +17,9 @@
         "crates_io_unit": "tagver",
         "default_branch": "main",
         "github_action_from_release": true,
-        "github_action_smoke_inputs": [],
+        "github_action_smoke_inputs": [
+          "use-installed=true"
+        ],
         "github_action_unit": "tagver",
         "github_release_archives": [
           "x86_64-unknown-linux-gnu tagver-linux-x86_64.tar.gz",
@@ -406,7 +408,7 @@
           "origin": "toha"
         },
         ".github/workflows/smoke.yml": {
-          "blob": "e4f7e90605ee5cb6924741adc1331e660112b814",
+          "blob": "1f6eb8ea8b6fac949870247dbe653065d8fdd03a",
           "mode": "100644",
           "origin": "toha"
         },
