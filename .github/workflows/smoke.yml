@@ -32,6 +32,7 @@ jobs:
       contents: write # GitHub lists draft releases only to callers with push access.
     outputs:
       target: ${{ steps.select.outputs.target }}
+      kind: ${{ steps.select.outputs.kind }}
       version: ${{ steps.select.outputs.version }}
       archives: ${{ steps.select.outputs.archives }}
       staging-tag: ${{ steps.describe.outputs.staging-tag }}
@@ -61,7 +62,8 @@ jobs:
           version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
           archives=false
           files='[]'
-          case "$target" in
+          kind="$(jq -er '.kind' <<<"$settings")"
+          case "$kind" in
             github-release) archives=true ;;
             crates-io)
               files="$(jq -c --arg version "$version" '.consumer_path.packages | map(. + "-" + $version + ".crate")' <<<"$settings")"
@@ -75,10 +77,12 @@ jobs:
                 archives=true
               fi
               ;;
+            github-action-major-tag) archives=true ;;
             *) echo "::error::Unsupported smoke target $target."; exit 1 ;;
           esac
           {
             echo "target=$target"
+            echo "kind=$kind"
             echo "version=$version"
             echo "files=$files"
             echo "archives=$archives"
@@ -152,6 +156,11 @@ jobs:
           ARCHIVE: ${{ matrix.archive }}
           VERSION: ${{ needs.download.outputs.version }}
         run: bash .github/actions/intentional-release/builds/extract.sh "$RUNNER_TEMP/staged/github-release/${ARCHIVE//\{version\}/$VERSION}" "$RUNNER_TEMP/archive"
+      - name: Check Windows runtime imports
+        if: matrix.archive != ''
+        uses: ./.github/actions/intentional-release/windows-imports
+        with:
+          archive-directory: ${{ runner.temp }}/archive
       - name: Install and test the staged build
         uses: "./.github/actions/smoke-release"
         with:
@@ -176,12 +185,14 @@ jobs:
         with:
           name: smoke-files-crates-io
           path: ${{ runner.temp }}/staged
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
+      - id: rust-toolchain
+        name: Set up Cargo
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
         with:
-          toolchain: "1.90.0"
+          toolchain: "1.101.0"
       - name: Build and test the packages from their extracted crates
         env:
-          CARGO_VERSION: "1.90.0"
+          CARGO_VERSION: ${{ steps.rust-toolchain.outputs.name }}
           VERSION: ${{ needs.download.outputs.version }}
         run: bash .github/actions/intentional-release/download/smoke-crates.sh
 
@@ -212,3 +223,37 @@ jobs:
           STAGING_TAG: ${{ needs.download.outputs.staging-tag }}
           INTENTIONAL_RELEASE_FILES: ${{ needs.download.outputs.archives == 'true' && format('{0}/staged/github-release', runner.temp) || '' }}
         run: bash .github/actions/intentional-release/download/smoke-homebrew.sh
+
+  action:
+    name: Test the tagged GitHub Action
+    needs: download
+    if: needs.download.outputs.target == 'github-action-major-tag'
+    runs-on: "ubuntu-latest"
+    permissions:
+      contents: read
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-files-github-action-major-tag
+          path: ${{ runner.temp }}/staged
+
+      - name: Extract the build's archive
+        shell: bash
+        env:
+          ARCHIVE: ${{ 'tagver-linux-x86_64.tar.gz' }}
+          VERSION: ${{ needs.download.outputs.version }}
+        run: bash .github/actions/intentional-release/builds/extract.sh "$RUNNER_TEMP/staged/github-release/${ARCHIVE//\{version\}/$VERSION}" "$RUNNER_TEMP/archive"
+      - name: Install the staged build on PATH
+        uses: "./.github/actions/smoke-release"
+        with:
+          target: "x86_64-unknown-linux-gnu"
+          version: ${{ needs.download.outputs.version }}
+          files-directory: ${{ runner.temp }}/staged/github-release
+          archive-directory: "${{ runner.temp }}/archive"
+      - name: Run the Action from the tagged commit
+        uses: ./
