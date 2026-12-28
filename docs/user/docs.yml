@@ -20,7 +20,7 @@ products:
   tagver:
     name: tagver
     version: 0.1.8
-    docs-version: 0.1.0
+    docs-version: 0.1.1
     tagline: SemVer from your Git tags. Zero dependencies.
     blurb: >-
       A fast Rust CLI and library that calculates version numbers from Git tags and commit height. MinVer-inspired, built on gitoxide, a single native binary with JSON output and a GitHub Action.
