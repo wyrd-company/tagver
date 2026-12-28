@@ -111,7 +111,11 @@ def main():
             env={**os.environ, "GITHUB_REPOSITORY": REPOSITORY},
             check=True,
         )
-        expected, arguments = generated_test(formula_path.read_text())
+        formula = formula_path.read_text()
+        # brew audit rejects a version that the archive URL already carries.
+        if re.search(r'^\s*version "', formula, re.MULTILINE):
+            raise AssertionError("Expected no version line in the generated formula")
+        expected, arguments = generated_test(formula)
         for label, binary in ((f"release {tag}", released_binary), ("built CLI", built_binary)):
             output = subprocess.check_output([str(binary), *arguments], text=True)
             if expected not in output:

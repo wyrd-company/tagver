@@ -21,13 +21,22 @@ linux_x86_64_sha="$(checksum "$linux_x86_64")"
 linux_arm64_sha="$(checksum "$linux_arm64")"
 macos_arm64_sha="$(checksum "$macos_arm64")"
 
+# Homebrew reads the version from these URLs only when the tag is the version
+# and is dot-separated numbers, and `brew audit` rejects a version line that
+# repeats it. From any other tag, such as 1.2.3-rc.1, it reads part of the file
+# name, so the line names the version.
+version_line="
+  version \"$version\""
+if [[ "$release" == "$version" && "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+    version_line=""
+fi
+
 mkdir -p "$(dirname "$output")"
 cat > "$output" <<FORMULA
 class Tagver < Formula
   desc "Command-line tool for minimalistic versioning using Git tags"
   homepage "https://github.com/$repository"
-  url "$url/$macos_arm64"
-  version "$version"
+  url "$url/$macos_arm64"$version_line
   sha256 "$macos_arm64_sha"
   license "Apache-2.0"
 
